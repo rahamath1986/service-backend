@@ -138,7 +138,7 @@ async function loadTab(tab) {
     payouts: "Payouts & Wallet Settlements",
     services: "Service Categories & Pricing",
     tickets: "Support Tickets & SOS Alerts",
-    customers: "Customers",
+    users: "User Management",
     broadcast: "Broadcast Notifications",
   };
   el("page-title").textContent = titles[tab] || "Admin";
@@ -152,7 +152,7 @@ async function loadTab(tab) {
     else if (tab === "payouts") await renderPayouts();
     else if (tab === "services") await renderServices();
     else if (tab === "tickets") await renderTickets();
-    else if (tab === "customers") await renderCustomers();
+    else if (tab === "users") await renderUsers();
     else if (tab === "broadcast") renderBroadcast();
   } catch (err) {
     el("content-area").innerHTML = `<div class="card error-msg">${escapeHtml(err.message)}</div>`;
@@ -634,33 +634,105 @@ async function saveTicket(id) {
   renderTickets();
 }
 
-// --- CUSTOMERS ---
-let custSearch = "";
-async function renderCustomers() {
-  const users = await api(`/customers?search=${encodeURIComponent(custSearch)}`);
+// --- USER MANAGEMENT ---
+let userSearch = "";
+let userRoleFilter = "ALL";
+let cachedUsers = [];
+async function renderUsers() {
+  cachedUsers = await api(`/users?role=${encodeURIComponent(userRoleFilter)}&search=${encodeURIComponent(userSearch)}`);
   el("content-area").innerHTML = `
     <div class="toolbar">
-      <input type="text" id="cust-search" placeholder="Search customer name, phone, email..." value="${escapeHtml(custSearch)}" />
+      <input type="text" id="user-search" placeholder="Search name, phone, email..." value="${escapeHtml(userSearch)}" />
+      <select id="user-role-filter">
+        <option value="ALL" ${userRoleFilter === "ALL" ? "selected" : ""}>All Roles</option>
+        <option value="CUSTOMER" ${userRoleFilter === "CUSTOMER" ? "selected" : ""}>Customers</option>
+        <option value="WORKER" ${userRoleFilter === "WORKER" ? "selected" : ""}>Workers</option>
+        <option value="ADMIN" ${userRoleFilter === "ADMIN" ? "selected" : ""}>Admins</option>
+      </select>
+      <button class="btn btn-primary" onclick="userModal()">+ Add User</button>
     </div>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Address</th><th>Wallet</th><th>Bookings</th></tr></thead>
+        <thead><tr><th>Name & Address</th><th>Role</th><th>Contact</th><th>Wallet</th><th>Bookings</th><th>Actions</th></tr></thead>
         <tbody>
-          ${users.map(u => `
+          ${cachedUsers.map((u, idx) => `
             <tr>
-              <td><strong>${escapeHtml(u.name)}</strong></td>
-              <td>${escapeHtml(u.phone)}</td>
-              <td>${escapeHtml(u.email)}</td>
-              <td><small>${escapeHtml(u.address || "-")}</small></td>
+              <td><strong>${escapeHtml(u.name)}</strong><br><small style="color:var(--muted)">${escapeHtml(u.address || "-")}</small></td>
+              <td>${statusBadge(u.role)}</td>
+              <td>${escapeHtml(u.phone)}<br><small style="color:var(--muted)">${escapeHtml(u.email)}</small></td>
               <td>₹${u.wallet?.balance ?? 0}</td>
               <td>${u._count?.bookings || 0}</td>
+              <td>
+                <button class="btn btn-outline btn-sm" onclick="userModal(${idx})">Edit</button>
+                <button class="btn btn-danger btn-sm" onclick="deleteUser('${u.id}', '${escapeHtml(u.name)}')">Delete</button>
+              </td>
             </tr>
-          `).join("") || `<tr><td colspan="6">No customers found</td></tr>`}
+          `).join("") || `<tr><td colspan="6">No users found</td></tr>`}
         </tbody>
       </table>
     </div>
   `;
-  el("cust-search").addEventListener("change", (e) => { custSearch = e.target.value; renderCustomers(); });
+  el("user-search").addEventListener("change", (e) => { userSearch = e.target.value; renderUsers(); });
+  el("user-role-filter").addEventListener("change", (e) => { userRoleFilter = e.target.value; renderUsers(); });
+}
+
+function userModal(idx = null) {
+  const u = idx !== null ? cachedUsers[idx] : null;
+  openModal(u ? `Edit User: ${u.name}` : "Create New User", `
+    <div class="form-group"><label>Full Name</label><input id="usr-name" value="${escapeHtml(u?.name || "")}" required /></div>
+    <div class="form-group"><label>Phone</label><input id="usr-phone" value="${escapeHtml(u?.phone || "")}" required /></div>
+    <div class="form-group"><label>Email</label><input id="usr-email" type="email" value="${escapeHtml(u?.email || "")}" required /></div>
+    <div class="form-group"><label>Address</label><input id="usr-address" value="${escapeHtml(u?.address || "")}" /></div>
+    <div class="form-group">
+      <label>Role</label>
+      <select id="usr-role">
+        <option value="CUSTOMER" ${(u?.role || "CUSTOMER") === "CUSTOMER" ? "selected" : ""}>CUSTOMER</option>
+        <option value="WORKER" ${u?.role === "WORKER" ? "selected" : ""}>WORKER</option>
+        <option value="ADMIN" ${u?.role === "ADMIN" ? "selected" : ""}>ADMIN</option>
+      </select>
+    </div>
+    ${u ? `<div class="form-group"><label>Wallet Balance (₹)</label><input id="usr-wallet" type="number" step="0.01" value="${u.wallet?.balance ?? 0}" /></div>` : ""}
+    <div class="form-group"><label>${u ? "New Password (leave blank to keep current)" : "Password"}</label><input id="usr-password" type="password" placeholder="${u ? "Optional" : "Required"}" /></div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveUser('${u?.id || ""}')">${u ? "Save Changes" : "Create User"}</button>
+    </div>
+  `);
+}
+
+async function saveUser(id) {
+  const payload = {
+    name: el("usr-name").value.trim(),
+    phone: el("usr-phone").value.trim(),
+    email: el("usr-email").value.trim(),
+    address: el("usr-address").value.trim(),
+    role: el("usr-role").value,
+  };
+  const pwd = el("usr-password").value;
+  if (pwd) payload.password = pwd;
+  if (id) {
+    const wb = el("usr-wallet")?.value;
+    if (wb !== undefined && wb !== "") payload.walletBalance = Number(wb);
+    await api(`/users/${id}`, { method: "PATCH", body: JSON.stringify(payload) });
+    showToast("User updated");
+  } else {
+    if (!pwd) return alert("Password is required for new user");
+    await api("/users", { method: "POST", body: JSON.stringify(payload) });
+    showToast("User created");
+  }
+  closeModal();
+  renderUsers();
+}
+
+async function deleteUser(id, name) {
+  if (!confirm(`Delete user "${name}"? This cannot be undone.`)) return;
+  try {
+    await api(`/users/${id}`, { method: "DELETE" });
+    showToast("User deleted");
+    renderUsers();
+  } catch (err) {
+    alert(err.message);
+  }
 }
 
 // --- BROADCAST ---

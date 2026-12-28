@@ -20,6 +20,8 @@ import {
   UpdateServiceAdminDto,
   UpdateTicketAdminDto,
   BroadcastNotificationDto,
+  CreateUserAdminDto,
+  UpdateUserAdminDto,
 } from "./dto/admin.dto";
 import { KycStatus, PayoutStatus, Role } from "@prisma/client";
 
@@ -501,9 +503,16 @@ export class AdminService implements OnModuleInit {
     return updated;
   }
 
-  // --- CUSTOMERS ---
+  // --- CUSTOMERS & USER MANAGEMENT ---
   async getCustomers(search?: string) {
-    const where: any = { role: Role.CUSTOMER };
+    return this.getUsers("CUSTOMER", search);
+  }
+
+  async getUsers(role?: string, search?: string) {
+    const where: any = {};
+    if (role && role !== "ALL") {
+      where.role = role;
+    }
     if (search) {
       where.OR = [
         { name: { contains: search, mode: "insensitive" } },
@@ -521,11 +530,98 @@ export class AdminService implements OnModuleInit {
         phone: true,
         email: true,
         address: true,
+        role: true,
         createdAt: true,
         wallet: { select: { balance: true } },
+        worker: { select: { id: true, profession: true, isVerified: true } },
         _count: { select: { bookings: true } },
       },
     });
+  }
+
+  async createUser(dto: CreateUserAdminDto) {
+    const existing = await this.prisma.user.findFirst({
+      where: { OR: [{ phone: dto.phone }, { email: dto.email }] },
+    });
+    if (existing) {
+      throw new BadRequestException("User with this phone or email already exists");
+    }
+
+    const passwordHash = await argon2.hash(dto.password);
+    const role = dto.role || Role.CUSTOMER;
+
+    return this.prisma.user.create({
+      data: {
+        name: dto.name,
+        phone: dto.phone,
+        email: dto.email,
+        passwordHash,
+        address: dto.address || "Madurai",
+        role,
+        wallet: {
+          create: { balance: 0 },
+        },
+      },
+      select: {
+        id: true,
+        name: true,
+        phone: true,
+        email: true,
+        address: true,
+        role: true,
+        createdAt: true,
+      },
+    });
+  }
+
+  async updateUser(userId: string, dto: UpdateUserAdminDto) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException("User not found");
+
+    const data: any = {};
+    if (dto.name !== undefined) data.name = dto.name;
+    if (dto.phone !== undefined) data.phone = dto.phone;
+    if (dto.email !== undefined) data.email = dto.email;
+    if (dto.address !== undefined) data.address = dto.address;
+    if (dto.role !== undefined) data.role = dto.role;
+    if (dto.password && dto.password.trim().length > 0) {
+      data.passwordHash = await argon2.hash(dto.password);
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data,
+      select: {
+        id: true,
+        name: true,
+        phone: true,
+        email: true,
+        address: true,
+        role: true,
+        createdAt: true,
+      },
+    });
+
+    if (dto.walletBalance !== undefined && !Number.isNaN(dto.walletBalance)) {
+      await this.prisma.wallet.upsert({
+        where: { userId },
+        create: { userId, balance: dto.walletBalance },
+        update: { balance: dto.walletBalance },
+      });
+    }
+
+    return updated;
+  }
+
+  async deleteUser(userId: string, currentAdminId?: string) {
+    if (currentAdminId && userId === currentAdminId) {
+      throw new BadRequestException("You cannot delete your own active admin account");
+    }
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException("User not found");
+
+    await this.prisma.user.delete({ where: { id: userId } });
+    return { deleted: true, id: userId };
   }
 
   // --- NOTIFICATIONS ---

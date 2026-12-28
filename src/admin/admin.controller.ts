@@ -7,6 +7,7 @@ import {
   Body,
   Param,
   Query,
+  Request,
   UseGuards,
   HttpCode,
   HttpStatus,
@@ -25,6 +26,8 @@ import {
   UpdateServiceAdminDto,
   UpdateTicketAdminDto,
   BroadcastNotificationDto,
+  CreateUserAdminDto,
+  UpdateUserAdminDto,
 } from "./dto/admin.dto";
 
 @ApiTags("Admin")
@@ -170,12 +173,43 @@ export class AdminController {
     return this.adminService.updateTicket(id, dto);
   }
 
-  // --- CUSTOMERS ---
+  // --- CUSTOMERS & USER MANAGEMENT ---
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, AdminGuard)
   @Get("customers")
   async getCustomers(@Query("search") search?: string) {
     return this.adminService.getCustomers(search);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Get("users")
+  async getUsers(
+    @Query("role") role?: string,
+    @Query("search") search?: string,
+  ) {
+    return this.adminService.getUsers(role, search);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Post("users")
+  async createUser(@Body() dto: CreateUserAdminDto) {
+    return this.adminService.createUser(dto);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Patch("users/:id")
+  async updateUser(@Param("id") id: string, @Body() dto: UpdateUserAdminDto) {
+    return this.adminService.updateUser(id, dto);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Delete("users/:id")
+  async deleteUser(@Param("id") id: string, @Request() req: any) {
+    return this.adminService.deleteUser(id, req.user?.userId);
   }
 
   // --- NOTIFICATIONS ---

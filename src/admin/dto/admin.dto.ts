@@ -7,7 +7,7 @@ import {
   IsEnum,
   Min,
 } from "class-validator";
-import { KycStatus, PayoutStatus, TicketStatus, BookingStatus } from "@prisma/client";
+import { KycStatus, PayoutStatus, TicketStatus, BookingStatus, Role } from "@prisma/client";
 
 export class AdminLoginDto {
   @IsString()
@@ -150,4 +150,56 @@ export class BroadcastNotificationDto {
   @IsOptional()
   @IsString()
   targetId?: string;
+}
+
+export class CreateUserAdminDto {
+  @IsString()
+  name: string;
+
+  @IsString()
+  phone: string;
+
+  @IsString()
+  email: string;
+
+  @IsString()
+  password: string;
+
+  @IsOptional()
+  @IsEnum(Role)
+  role?: Role;
+
+  @IsOptional()
+  @IsString()
+  address?: string;
+}
+
+export class UpdateUserAdminDto {
+  @IsOptional()
+  @IsString()
+  name?: string;
+
+  @IsOptional()
+  @IsString()
+  phone?: string;
+
+  @IsOptional()
+  @IsString()
+  email?: string;
+
+  @IsOptional()
+  @IsString()
+  address?: string;
+
+  @IsOptional()
+  @IsEnum(Role)
+  role?: Role;
+
+  @IsOptional()
+  @IsString()
+  password?: string;
+
+  @IsOptional()
+  @IsNumber()
+  walletBalance?: number;
 }
