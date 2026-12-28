@@ -13,6 +13,7 @@ import { EarningsModule } from "./earnings/earnings.module";
 import { GatewayModule } from "./gateway/gateway.module";
 import { NotificationsModule } from "./notifications/notifications.module";
 import { SupportModule } from "./support/support.module";
+import { AdminModule } from "./admin/admin.module";
 import { AppController } from "./app.controller";
 import { AppService } from "./app.service";
 
@@ -34,6 +35,7 @@ import { AppService } from "./app.service";
     ChatModule,
     NotificationsModule,
     SupportModule,
+    AdminModule,
   ],
   controllers: [AppController],
   providers: [AppService],

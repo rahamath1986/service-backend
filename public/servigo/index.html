@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UrbanAssure / ServiGo Admin Portal</title>
+  <style>
+    :root {
+      --primary: #00a86b;
+      --primary-dark: #007a4d;
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --sidebar: #0f172a;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --info: #3b82f6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); }
+    .hidden { display: none !important; }
+
+    /* Login */
+    .login-wrap {
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      background: linear-gradient(135deg, #064e3b 0%, #0f172a 100%); padding: 20px;
+    }
+    .login-card {
+      background: var(--surface); width: 100%; max-width: 400px; border-radius: 16px;
+      padding: 32px; box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .brand-badge {
+      width: 38px; height: 38px; border-radius: 10px; background: var(--primary);
+      color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 18px;
+    }
+    .login-card h1 { font-size: 20px; font-weight: 700; }
+    .login-card p { color: var(--muted); font-size: 13px; margin-bottom: 24px; }
+    .form-group { margin-bottom: 16px; }
+    .form-group label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+    .form-group input, .form-group select, .form-group textarea {
+      width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px;
+      font-size: 14px; outline: none; background: #fff;
+    }
+    .form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: var(--primary); }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 9px 16px; border-radius: 8px; border: none; font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: 0.15s;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-warning { background: var(--warning); color: #fff; }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn-outline:hover { background: #f8fafc; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+    .btn-full { width: 100%; padding: 11px; font-size: 14px; }
+    .error-msg { color: var(--danger); font-size: 13px; margin-top: 10px; }
+
+    /* App Layout */
+    .layout { display: flex; min-height: 100vh; }
+    .sidebar {
+      width: 240px; background: var(--sidebar); color: #fff; display: flex; flex-direction: column;
+      position: fixed; top: 0; bottom: 0; left: 0; z-index: 20;
+    }
+    .sidebar-header { padding: 20px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    .sidebar-header small { color: #94a3b8; font-size: 11px; display: block; margin-top: 4px; }
+    .nav { padding: 12px; flex: 1; overflow-y: auto; }
+    .nav-item {
+      display: flex; align-items: center; justify-content: space-between;
+      width: 100%; padding: 10px 12px; margin-bottom: 4px; border-radius: 8px;
+      background: transparent; border: none; color: #cbd5e1; font-size: 14px;
+      cursor: pointer; text-align: left;
+    }
+    .nav-item:hover { background: rgba(255,255,255,0.06); color: #fff; }
+    .nav-item.active { background: var(--primary); color: #fff; font-weight: 600; }
+    .nav-badge {
+      background: var(--danger); color: #fff; font-size: 11px; padding: 1px 7px; border-radius: 99px;
+    }
+    .sidebar-footer { padding: 16px; border-top: 1px solid rgba(255,255,255,0.08); }
+
+    .main { margin-left: 240px; flex: 1; padding: 24px; max-width: calc(100% - 240px); }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px;
+      flex-wrap: wrap; gap: 12px;
+    }
+    .topbar h2 { font-size: 22px; font-weight: 700; }
+
+    /* Cards & Grid */
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; margin-bottom: 24px;
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px;
+    }
+    .kpi-label { color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; }
+    .kpi-value { font-size: 26px; font-weight: 700; margin: 6px 0 4px; }
+    .kpi-sub { font-size: 12px; color: var(--muted); }
+
+    .toolbar { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
+    .toolbar input, .toolbar select {
+      padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; background: #fff;
+    }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    th { background: #f8fafc; color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; }
+    tr:last-child td { border-bottom: none; }
+
+    .badge {
+      display: inline-block; padding: 3px 8px; border-radius: 99px; font-size: 11px; font-weight: 600;
+    }
+    .badge-green { background: #dcfce7; color: #166534; }
+    .badge-yellow { background: #fef3c7; color: #92400e; }
+    .badge-red { background: #fee2e2; color: #991b1b; }
+    .badge-blue { background: #dbeafe; color: #1e40af; }
+    .badge-gray { background: #f1f5f9; color: #475569; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15,23,42,0.55); display: flex;
+      align-items: center; justify-content: center; z-index: 50; padding: 16px;
+    }
+    .modal {
+      background: #fff; border-radius: 14px; width: 100%; max-width: 560px; max-height: 90vh;
+      overflow-y: auto; padding: 24px; box-shadow: 0 20px 40px rgba(0,0,0,0.25);
+    }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .modal-header h3 { font-size: 18px; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; background: #0f172a; color: #fff;
+      padding: 12px 18px; border-radius: 10px; font-size: 13px; z-index: 60; box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 900px) {
+      .sidebar { width: 200px; }
+      .main { margin-left: 200px; max-width: calc(100% - 200px); }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      .sidebar { position: static; width: 100%; height: auto; }
+      .layout { flex-direction: column; }
+      .main { margin-left: 0; max-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <!-- LOGIN -->
+  <div id="login-view" class="login-wrap">
+    <div class="login-card">
+      <div class="brand">
+        <div class="brand-badge">U</div>
+        <div>
+          <h1>UrbanAssure Admin</h1>
+        </div>
+      </div>
+      <p>ServiGo Operations, KYC, Payouts & Support Console</p>
+      <form id="login-form">
+        <div class="form-group">
+          <label>Admin Email or Phone</label>
+          <input type="text" id="login-email" placeholder="admin@urbanassure.in" required />
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="login-password" placeholder="••••••••" required />
+        </div>
+        <button type="submit" class="btn btn-primary btn-full" id="login-btn">Sign In</button>
+        <div id="login-error" class="error-msg hidden"></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- APP -->
+  <div id="app-view" class="layout hidden">
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="brand">
+          <div class="brand-badge">U</div>
+          <div>
+            <strong>UrbanAssure</strong>
+            <small>Admin Portal (/servigo)</small>
+          </div>
+        </div>
+      </div>
+      <nav class="nav">
+        <button class="nav-item active" data-tab="dashboard">Dashboard</button>
+        <button class="nav-item" data-tab="kyc">KYC Queue <span id="badge-kyc" class="nav-badge hidden">0</span></button>
+        <button class="nav-item" data-tab="workers">Workers</button>
+        <button class="nav-item" data-tab="bookings">Bookings & Jobs</button>
+        <button class="nav-item" data-tab="payouts">Payouts <span id="badge-payouts" class="nav-badge hidden">0</span></button>
+        <button class="nav-item" data-tab="services">Services & Pricing</button>
+        <button class="nav-item" data-tab="tickets">Support & SOS <span id="badge-tickets" class="nav-badge hidden">0</span></button>
+        <button class="nav-item" data-tab="customers">Customers</button>
+        <button class="nav-item" data-tab="broadcast">Broadcast</button>
+      </nav>
+      <div class="sidebar-footer">
+        <div id="admin-user-label" style="font-size:12px;color:#94a3b8;margin-bottom:10px;"></div>
+        <button class="btn btn-outline btn-full" style="color:#fff;border-color:rgba(255,255,255,0.2);" id="logout-btn">Logout</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="topbar">
+        <h2 id="page-title">Dashboard</h2>
+        <button class="btn btn-outline" id="refresh-btn">Refresh</button>
+      </div>
+      <div id="content-area"></div>
+    </main>
+  </div>
+
+  <!-- MODAL -->
+  <div id="modal-backdrop" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modal-title">Details</h3>
+        <button class="btn btn-outline btn-sm" onclick="closeModal()">Close</button>
+      </div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/servigo/app.js"></script>
+</body>
+</html>

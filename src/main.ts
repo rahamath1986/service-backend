@@ -93,6 +93,8 @@ async function bootstrap() {
       "turf/(.*)",
       "automobile",
       "automobile/(.*)",
+      "servigo",
+      "servigo/(.*)",
       "",
     ],
   });
@@ -111,6 +113,14 @@ async function bootstrap() {
   app.useStaticAssets(uploadsDir, {
     prefix: "/uploads/",
   });
+
+  // Serve UrbanAssure / ServiGo Admin Portal at /servigo
+  const servigoAdminDir = join(process.cwd(), "public", "servigo");
+  if (existsSync(servigoAdminDir)) {
+    app.useStaticAssets(servigoAdminDir, {
+      prefix: "/servigo/",
+    });
+  }
 
   app.useGlobalInterceptors(new TransformInterceptor());
   app.useGlobalFilters(new AllExceptionsFilter());
@@ -149,6 +159,15 @@ async function bootstrap() {
   const httpAdapter = app.getHttpAdapter();
   httpAdapter.get("/swagger", (req: any, res: any) => res.redirect("/docs"));
   httpAdapter.get("/api-docs", (req: any, res: any) => res.redirect("/docs"));
+  const sendAdminPortal = (req: any, res: any) => {
+    const indexPath = join(process.cwd(), "public", "servigo", "index.html");
+    if (existsSync(indexPath)) {
+      return res.sendFile(indexPath);
+    }
+    return res.status(404).json({ message: "Admin portal not found" });
+  };
+  httpAdapter.get("/servigo", sendAdminPortal);
+  httpAdapter.get("/servigo/", sendAdminPortal);
 
   const port = process.env.PORT || 8080;
 
