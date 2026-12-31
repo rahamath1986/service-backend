@@ -17,6 +17,8 @@ yarn-error.log*
 
 # Uploads
 uploads/
+weerenter/data/
+weerenter/uploads/
 
 # OS Files
 .DS_Store

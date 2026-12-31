@@ -72,6 +72,11 @@ async function bootstrap() {
     }),
   );
 
+  // --- WEERENTER SURAT API, WEBSITE & ADMIN PANEL ---
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { createWeerenterRouter } = require(join(process.cwd(), "weerenter", "app.js"));
+  app.use("/weerenter", createWeerenterRouter({ basePath: "/weerenter" }));
+
   const apiPrefix = process.env.API_PREFIX || "api/v1";
   app.setGlobalPrefix(apiPrefix, {
     // Exclude docs, swagger, uploads, turf, and automobile from global prefix to avoid 404s
@@ -95,6 +100,8 @@ async function bootstrap() {
       "automobile/(.*)",
       "servigo",
       "servigo/(.*)",
+      "weerenter",
+      "weerenter/(.*)",
       "",
     ],
   });
@@ -177,6 +184,7 @@ async function bootstrap() {
   );
   console.log(`⚽ Turf Proxy mapped from /turf to: ${turfTargetUrl}`);
   console.log(`🚗 Automobile Proxy mapped from /automobile to: ${automobileTargetUrl}`);
+  console.log(`🏠 WeeRenter Surat API & Admin mounted at: /weerenter`);
   console.log(`📚 Swagger Documentation: http://0.0.0.0:${port}/docs`);
 }
 

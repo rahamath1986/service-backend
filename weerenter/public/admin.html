@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WeeRenter Admin Panel</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Admin Login View -->
+  <div id="loginView" style="min-height:100vh;display:grid;place-items:center;background:linear-gradient(135deg,#002f34,#0f766e);padding:20px">
+    <div class="panel" style="max-width:420px;width:100%;padding:28px">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+        <span class="logo-badge">W</span>
+        <div>
+          <h2 style="color:var(--brand);font-size:1.25rem">WeeRenter Admin Panel</h2>
+          <div style="font-size:0.82rem;color:var(--muted)">Surat Property Management Console</div>
+        </div>
+      </div>
+      <form id="loginForm" style="display:flex;flex-direction:column;gap:12px">
+        <div class="field"><label>Admin Email or Phone</label><input id="lId" value="admin@weerenter.in" required /></div>
+        <div class="field"><label>Password</label><input id="lPwd" type="password" value="admin123" required /></div>
+        <button type="submit" class="btn-primary" style="margin-top:4px">Sign In to Admin</button>
+      </form>
+      <div style="margin-top:14px;font-size:0.82rem;color:var(--muted);display:flex;justify-content:space-between">
+        <span>Demo: admin@weerenter.in / admin123</span>
+        <a id="backToSite" href="./" style="color:var(--brand);font-weight:600">&larr; Public Site</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin App Shell -->
+  <div id="adminApp" class="admin-shell" style="display:none">
+    <aside class="sidebar">
+      <h2>WeeRenter Admin</h2>
+      <button class="side-btn active" data-tab="dashboard" onclick="switchTab('dashboard')">📊 Dashboard</button>
+      <button class="side-btn" data-tab="properties" onclick="switchTab('properties')">🏠 Properties &amp; Approvals</button>
+      <button class="side-btn" data-tab="users" onclick="switchTab('users')">👥 Users</button>
+      <button class="side-btn" data-tab="enquiries" onclick="switchTab('enquiries')">💬 Enquiries &amp; Support</button>
+      <button class="side-btn" data-tab="catalog" onclick="switchTab('catalog')">📍 Categories, Areas &amp; Banners</button>
+      <button class="side-btn" data-tab="settings" onclick="switchTab('settings')">⚙️ CMS &amp; App Settings</button>
+      <div style="margin-top:auto;padding-top:16px;border-top:1px solid rgba(255,255,255,0.12);display:flex;flex-direction:column;gap:8px">
+        <a id="viewSiteLink" href="./" class="side-btn">🌐 View Public Website</a>
+        <button class="side-btn" onclick="logout()" style="color:#fca5a5">🚪 Sign Out</button>
+      </div>
+    </aside>
+
+    <main class="admin-main">
+      <div id="tabContent"></div>
+    </main>
+  </div>
+
+  <!-- Modal -->
+  <div class="modal-backdrop" id="adminModal">
+    <div class="modal" style="max-width:600px">
+      <div class="modal-head">
+        <h3 id="amTitle" style="color:var(--brand)">Action</h3>
+        <button class="close-btn" onclick="closeAdminModal()">&times;</button>
+      </div>
+      <div class="modal-body" id="amBody"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const BASE = window.location.pathname.replace(/\/admin(\/.*)?$/, '').replace(/\/+$/, '');
+    const api = (p) => `${BASE}/api${p}`;
+    document.getElementById('backToSite').href = BASE ? `${BASE}/` : '/';
+    document.getElementById('viewSiteLink').href = BASE ? `${BASE}/` : '/';
+
+    let token = localStorage.getItem('weerenter_admin_token') || '';
+    let currentTab = 'dashboard';
+    let propFilter = 'all';
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 3200);
+    }
+
+    function formatINR(n) {
+      const num = Number(n || 0);
+      if (num >= 10000000) return '₹' + (num / 10000000).toFixed(2) + ' Cr';
+      if (num >= 100000) return '₹' + (num / 100000).toFixed(2) + ' Lac';
+      return '₹' + num.toLocaleString('en-IN');
+    }
+
+    async function req(path, opts = {}) {
+      const headers = { ...(opts.headers || {}) };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      if (opts.body && !(opts.body instanceof FormData) && !headers['Content-Type']) {
+        headers['Content-Type'] = 'application/json';
+      }
+      const res = await fetch(api(path), { ...opts, headers });
+      const data = await res.json();
+      if (res.status === 401 || res.status === 403) {
+        logout();
+        throw new Error(data.message || 'Session expired');
+      }
+      return data;
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const res = await fetch(api('/auth/login'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            identifier: document.getElementById('lId').value.trim(),
+            password: document.getElementById('lPwd').value,
+            role: 'admin',
+          }),
+        }).then((r) => r.json());
+        if (!res.success || res.user?.role !== 'admin') {
+          return showToast(res.message || 'Admin credentials required');
+        }
+        token = res.token;
+        localStorage.setItem('weerenter_admin_token', token);
+        enterAdmin();
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    function logout() {
+      token = '';
+      localStorage.removeItem('weerenter_admin_token');
+      document.getElementById('adminApp').style.display = 'none';
+      document.getElementById('loginView').style.display = 'grid';
+    }
+
+    function enterAdmin() {
+      document.getElementById('loginView').style.display = 'none';
+      document.getElementById('adminApp').style.display = 'grid';
+      switchTab(currentTab);
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll('.side-btn[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+      if (tab === 'dashboard') renderDashboard();
+      if (tab === 'properties') renderProperties();
+      if (tab === 'users') renderUsers();
+      if (tab === 'enquiries') renderEnquiries();
+      if (tab === 'catalog') renderCatalog();
+      if (tab === 'settings') renderSettings();
+    }
+
+    async function renderDashboard() {
+      const res = await req('/admin/dashboard');
+      const { stats, pendingListings, recentEnquiries } = res.data;
+      document.getElementById('tabContent').innerHTML = `
+        <h1 style="margin-bottom:18px;color:var(--brand)">Dashboard Overview</h1>
+        <div class="kpi-grid">
+          <div class="kpi"><div class="label">Total Properties</div><div class="value">${stats.totalProperties}</div></div>
+          <div class="kpi"><div class="label">Pending Approval</div><div class="value" style="color:var(--warning)">${stats.pendingApprovals}</div></div>
+          <div class="kpi"><div class="label">Live Approved</div><div class="value" style="color:var(--success)">${stats.approvedProperties}</div></div>
+          <div class="kpi"><div class="label">Total Users</div><div class="value">${stats.totalUsers}</div></div>
+          <div class="kpi"><div class="label">New Enquiries</div><div class="value" style="color:#0284c7">${stats.newEnquiries}</div></div>
+          <div class="kpi"><div class="label">Total Views</div><div class="value">${stats.totalViews}</div></div>
+        </div>
+        <div class="panel">
+          <div class="section-header" style="margin-bottom:12px">
+            <h3 style="color:var(--brand)">Pending Approval Queue</h3>
+            <button class="btn-outline btn-sm" onclick="propFilter='pending';switchTab('properties')">View All</button>
+          </div>
+          ${pendingListings.length ? `
+            <table>
+              <thead><tr><th>Title</th><th>Area</th><th>Price</th><th>Seller</th><th>Actions</th></tr></thead>
+              <tbody>
+                ${pendingListings.map((p) => `
+                  <tr>
+                    <td><strong>${p.title}</strong></td>
+                    <td>${p.area}</td>
+                    <td>${formatINR(p.price)}</td>
+                    <td>${p.sellerName}</td>
+                    <td style="display:flex;gap:6px">
+                      <button class="btn-success btn-sm" onclick="openApproveModal('${p._id}','${(p.surveyNumber || '').replace(/'/g, "\\'")}')">Approve</button>
+                      <button class="btn-danger btn-sm" onclick="openRejectModal('${p._id}')">Reject</button>
+                    </td>
+                  </tr>`).join('')}
+              </tbody>
+            </table>` : '<p style="color:var(--muted)">No pending properties right now 🎉</p>'}
+        </div>
+        <div class="panel">
+          <h3 style="color:var(--brand);margin-bottom:12px">Recent Enquiries</h3>
+          <table>
+            <thead><tr><th>Type</th><th>Name &amp; Phone</th><th>Property / Subject</th><th>Message</th><th>Status</th></tr></thead>
+            <tbody>
+              ${recentEnquiries.map((e) => `
+                <tr>
+                  <td><span class="badge ${e.enquiryType === 'support' ? 'badge-featured' : 'badge-buy'}">${e.enquiryType}</span></td>
+                  <td><strong>${e.buyerName}</strong><br><span style="color:var(--muted)">${e.buyerPhone}</span></td>
+                  <td>${e.propertyTitle || 'Support Request'}</td>
+                  <td>${e.message}</td>
+                  <td><span class="badge badge-${e.status === 'resolved' ? 'approved' : 'pending'}">${e.status}</span></td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    async function renderProperties() {
+      const res = await req(`/admin/properties?status=${propFilter}`);
+      const list = res.data || [];
+      document.getElementById('tabContent').innerHTML = `
+        <div class="section-header">
+          <h1 style="color:var(--brand)">Properties &amp; Approvals</h1>
+          <button class="btn-primary" onclick="openAddPropertyModal()">+ Add Property</button>
+        </div>
+        <div class="chips" style="margin-bottom:16px">
+          ${['all', 'pending', 'approved', 'rejected'].map((st) =>
+            `<button class="chip ${propFilter === st ? 'active' : ''}" onclick="propFilter='${st}';renderProperties()" style="text-transform:capitalize">${st}</button>`
+          ).join('')}
+        </div>
+        <div class="panel" style="overflow-x:auto">
+          <table>
+            <thead><tr><th>Property</th><th>Area / Type</th><th>Price</th><th>Survey #</th><th>Status</th><th>Badges</th><th>Actions</th></tr></thead>
+            <tbody>
+              ${list.map((p) => `
+                <tr>
+                  <td><strong>${p.title}</strong><br><span style="color:var(--muted);font-size:0.8rem">Seller: ${p.sellerName} (${p.sellerPhone})</span></td>
+                  <td>${p.area}<br><span style="color:var(--muted);font-size:0.8rem;text-transform:uppercase">${p.listingType} • ${p.categoryName}</span></td>
+                  <td><strong>${formatINR(p.price)}</strong></td>
+                  <td>${p.surveyNumber || '<span style="color:var(--muted)">Not set</span>'}</td>
+                  <td><span class="badge badge-${p.approvalStatus}">${p.approvalStatus}</span></td>
+                  <td>
+                    <button class="btn-outline btn-sm" onclick="togglePropFlag('${p._id}','isVerified',${!p.isVerified})">${p.isVerified ? '✓ Verified' : 'Verify'}</button>
+                    <button class="btn-outline btn-sm" onclick="togglePropFlag('${p._id}','isFeatured',${!p.isFeatured})">${p.isFeatured ? '★ Featured' : 'Feature'}</button>
+                  </td>
+                  <td style="display:flex;gap:6px;flex-wrap:wrap">
+                    <button class="btn-success btn-sm" onclick="openApproveModal('${p._id}','${(p.surveyNumber || '').replace(/'/g, "\\'")}')">Approve / Survey#</button>
+                    ${p.approvalStatus !== 'rejected' ? `<button class="btn-danger btn-sm" onclick="openRejectModal('${p._id}')">Reject</button>` : ''}
+                    <button class="btn-outline btn-sm" onclick="deleteProperty('${p._id}')">Delete</button>
+                  </td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function openApproveModal(id, currentSurvey) {
+      document.getElementById('amTitle').textContent = 'Approve Property & Assign Survey Number';
+      document.getElementById('amBody').innerHTML = `
+        <form onsubmit="confirmApprove(event, '${id}')" style="display:flex;flex-direction:column;gap:12px">
+          <div class="field"><label>Survey Number (visible live in Flutter app)</label><input id="apSurvey" value="${currentSurvey}" placeholder="e.g. SRT-VSU-402/A" /></div>
+          <label><input type="checkbox" id="apVerified" checked /> Mark as Verified Property</label>
+          <label><input type="checkbox" id="apFeatured" /> Mark as Featured on Homepage</label>
+          <button type="submit" class="btn-success">Approve &amp; Notify Seller</button>
+        </form>`;
+      document.getElementById('adminModal').classList.add('open');
+    }
+
+    async function confirmApprove(e, id) {
+      e.preventDefault();
+      await req(`/admin/properties/${id}/approve`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          surveyNumber: document.getElementById('apSurvey').value.trim(),
+          isVerified: document.getElementById('apVerified').checked,
+          isFeatured: document.getElementById('apFeatured').checked,
+        }),
+      });
+      closeAdminModal();
+      showToast('Property approved & seller notified!');
+      switchTab(currentTab);
+    }
+
+    function openRejectModal(id) {
+      document.getElementById('amTitle').textContent = 'Reject Property Listing';
+      document.getElementById('amBody').innerHTML = `
+        <form onsubmit="confirmReject(event, '${id}')" style="display:flex;flex-direction:column;gap:12px">
+          <div class="field"><label>Rejection Reason *</label><textarea id="rejReason" rows="3" required placeholder="Explain what the seller needs to fix..."></textarea></div>
+          <button type="submit" class="btn-danger">Reject &amp; Notify Seller</button>
+        </form>`;
+      document.getElementById('adminModal').classList.add('open');
+    }
+
+    async function confirmReject(e, id) {
+      e.preventDefault();
+      await req(`/admin/properties/${id}/reject`, {
+        method: 'PATCH',
+        body: JSON.stringify({ rejectionReason: document.getElementById('rejReason').value.trim() }),
+      });
+      closeAdminModal();
+      showToast('Property rejected & seller notified');
+      switchTab(currentTab);
+    }
+
+    async function togglePropFlag(id, key, val) {
+      await req(`/admin/properties/${id}`, { method: 'PATCH', body: JSON.stringify({ [key]: val }) });
+      showToast('Updated property');
+      renderProperties();
+    }
+
+    async function deleteProperty(id) {
+      if (!confirm('Delete this property permanently?')) return;
+      await req(`/admin/properties/${id}`, { method: 'DELETE' });
+      showToast('Property deleted');
+      renderProperties();
+    }
+
+    async function openAddPropertyModal() {
+      const cats = (await req('/admin/categories')).data || [];
+      document.getElementById('amTitle').textContent = 'Add New Approved Property';
+      document.getElementById('amBody').innerHTML = `
+        <form onsubmit="submitAdminProperty(event)" style="display:flex;flex-direction:column;gap:12px">
+          <div class="form-grid">
+            <div class="field"><label>Title *</label><input id="npTitle" required /></div>
+            <div class="field"><label>Price (INR) *</label><input id="npPrice" type="number" required /></div>
+            <div class="field"><label>Listing Type</label><select id="npType"><option value="buy">Buy</option><option value="rent">Rent</option></select></div>
+            <div class="field"><label>Category</label><select id="npCat">${cats.map((c) => `<option value="${c._id}">${c.name}</option>`).join('')}</select></div>
+            <div class="field"><label>Surat Area *</label><input id="npArea" value="Vesu" required /></div>
+            <div class="field"><label>Locality</label><input id="npLocality" value="VIP Road" /></div>
+            <div class="field"><label>Size (sq.ft)</label><input id="npSize" type="number" value="1800" /></div>
+            <div class="field"><label>BHK</label><input id="npBhk" type="number" value="3" /></div>
+            <div class="field"><label>Survey Number</label><input id="npSurvey" placeholder="SRT-VSU-..." /></div>
+            <div class="field"><label>Furnishing</label><select id="npFurn"><option value="semi-furnished">Semi-Furnished</option><option value="furnished">Furnished</option><option value="unfurnished">Unfurnished</option></select></div>
+          </div>
+          <div class="field"><label>Address</label><input id="npAddr" /></div>
+          <div class="field"><label>Description</label><textarea id="npDesc" rows="2"></textarea></div>
+          <div class="field"><label>Photos (optional)</label><input id="npImages" type="file" multiple accept="image/*" /></div>
+          <button type="submit" class="btn-primary">Publish Property</button>
+        </form>`;
+      document.getElementById('adminModal').classList.add('open');
+    }
+
+    async function submitAdminProperty(e) {
+      e.preventDefault();
+      const fd = new FormData();
+      fd.append('title', document.getElementById('npTitle').value.trim());
+      fd.append('price', document.getElementById('npPrice').value);
+      fd.append('listingType', document.getElementById('npType').value);
+      fd.append('categoryId', document.getElementById('npCat').value);
+      fd.append('area', document.getElementById('npArea').value.trim());
+      fd.append('locality', document.getElementById('npLocality').value.trim());
+      fd.append('sizeSqFt', document.getElementById('npSize').value);
+      fd.append('bhk', document.getElementById('npBhk').value);
+      fd.append('surveyNumber', document.getElementById('npSurvey').value.trim());
+      fd.append('furnishing', document.getElementById('npFurn').value);
+      fd.append('address', document.getElementById('npAddr').value.trim());
+      fd.append('description', document.getElementById('npDesc').value.trim());
+      fd.append('isVerified', 'true');
+      const files = document.getElementById('npImages').files;
+      for (const f of files) fd.append('images', f);
+
+      await req('/properties', { method: 'POST', body: fd });
+      closeAdminModal();
+      showToast('Property published!');
+      renderProperties();
+    }
+
+    async function renderUsers() {
+      const users = (await req('/admin/users')).data || [];
+      document.getElementById('tabContent').innerHTML = `
+        <h1 style="margin-bottom:18px;color:var(--brand)">Registered Users (${users.length})</h1>
+        <div class="panel" style="overflow-x:auto">
+          <table>
+            <thead><tr><th>Name</th><th>Email / Phone</th><th>Role</th><th>Area / Company</th><th>Verified</th><th>Action</th></tr></thead>
+            <tbody>
+              ${users.map((u) => `
+                <tr>
+                  <td><strong>${u.name}</strong></td>
+                  <td>${u.email || '-'}<br><span style="color:var(--muted)">${u.phone}</span></td>
+                  <td><span class="badge badge-buy">${u.role}</span></td>
+                  <td>${u.area || 'Surat'} ${u.companyName ? '• ' + u.companyName : ''}</td>
+                  <td>${u.isVerified ? '✓ Yes' : 'No'}</td>
+                  <td><button class="btn-outline btn-sm" onclick="toggleUserVerify('${u._id}',${!u.isVerified})">${u.isVerified ? 'Unverify' : 'Verify'}</button></td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>`;
+    }
+
+    async function toggleUserVerify(id, val) {
+      await req(`/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify({ isVerified: val }) });
+      showToast('User updated');
+      renderUsers();
+    }
+
+    async function renderEnquiries() {
+      const list = (await req('/admin/enquiries')).data || [];
+      document.getElementById('tabContent').innerHTML = `
+        <h1 style="margin-bottom:18px;color:var(--brand)">Enquiries &amp; Support Requests (${list.length})</h1>
+        <div class="panel" style="overflow-x:auto">
+          <table>
+            <thead><tr><th>Type</th><th>Buyer</th><th>Property</th><th>Message</th><th>Status</th><th>Update</th></tr></thead>
+            <tbody>
+              ${list.map((e) => `
+                <tr>
+                  <td><span class="badge ${e.enquiryType === 'support' ? 'badge-featured' : 'badge-buy'}">${e.enquiryType}</span></td>
+                  <td><strong>${e.buyerName}</strong><br>${e.buyerPhone}<br><span style="color:var(--muted);font-size:0.8rem">${e.buyerEmail || ''}</span></td>
+                  <td>${e.propertyTitle || 'Support Helpdesk'}</td>
+                  <td>${e.message}</td>
+                  <td><span class="badge badge-${e.status === 'resolved' ? 'approved' : 'pending'}">${e.status}</span></td>
+                  <td>
+                    <select class="btn-outline btn-sm" onchange="updateEnquiryStatus('${e._id}', this.value)">
+                      ${['new', 'contacted', 'resolved'].map((s) => `<option value="${s}" ${e.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+                    </select>
+                  </td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>`;
+    }
+
+    async function updateEnquiryStatus(id, status) {
+      await req(`/admin/enquiries/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) });
+      showToast('Enquiry status updated');
+      renderEnquiries();
+    }
+
+    async function renderCatalog() {
+      const [cats, locs, bans] = await Promise.all([
+        req('/admin/categories'),
+        req('/admin/locations'),
+        req('/admin/banners'),
+      ]);
+      document.getElementById('tabContent').innerHTML = `
+        <h1 style="margin-bottom:18px;color:var(--brand)">Categories, Surat Areas &amp; Banners</h1>
+        <div class="panel">
+          <h3 style="margin-bottom:10px">Categories</h3>
+          <form onsubmit="addCategory(event)" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+            <input id="cName" placeholder="Category name" required style="padding:8px;border:1px solid var(--border);border-radius:8px" />
+            <select id="cGroup" style="padding:8px;border:1px solid var(--border);border-radius:8px"><option value="residential">Residential</option><option value="commercial">Commercial</option></select>
+            <button class="btn-primary btn-sm" type="submit">Add Category</button>
+          </form>
+          <div class="chips">${(cats.data || []).map((c) => `<span class="chip">${c.name} (${c.group}) <a href="#" onclick="delItem('/admin/categories/${c._id}');return false" style="color:var(--danger);margin-left:6px">×</a></span>`).join('')}</div>
+        </div>
+        <div class="panel">
+          <h3 style="margin-bottom:10px">Surat Locations</h3>
+          <form onsubmit="addLocation(event)" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+            <input id="locArea" placeholder="Area (e.g. Althan)" required style="padding:8px;border:1px solid var(--border);border-radius:8px" />
+            <input id="locLocality" placeholder="Locality" style="padding:8px;border:1px solid var(--border);border-radius:8px" />
+            <input id="locPin" placeholder="Pincode" style="padding:8px;border:1px solid var(--border);border-radius:8px;width:110px" />
+            <button class="btn-primary btn-sm" type="submit">Add Location</button>
+          </form>
+          <div class="chips">${(locs.data || []).map((l) => `<span class="chip">${l.area} (${l.locality}) <a href="#" onclick="delItem('/admin/locations/${l._id}');return false" style="color:var(--danger);margin-left:6px">×</a></span>`).join('')}</div>
+        </div>
+        <div class="panel">
+          <h3 style="margin-bottom:10px">Homepage Banners</h3>
+          <form onsubmit="addBanner(event)" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+            <input id="bTitle" placeholder="Banner title" required style="padding:8px;border:1px solid var(--border);border-radius:8px" />
+            <input id="bSub" placeholder="Subtitle" style="padding:8px;border:1px solid var(--border);border-radius:8px;flex:1" />
+            <button class="btn-primary btn-sm" type="submit">Add Banner</button>
+          </form>
+          ${(bans.data || []).map((b) => `<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)"><div><strong>${b.title}</strong> — <span style="color:var(--muted)">${b.subtitle}</span></div><button class="btn-danger btn-sm" onclick="delItem('/admin/banners/${b._id}')">Remove</button></div>`).join('')}
+        </div>`;
+    }
+
+    async function addCategory(e) {
+      e.preventDefault();
+      await req('/admin/categories', { method: 'POST', body: JSON.stringify({ name: document.getElementById('cName').value, group: document.getElementById('cGroup').value }) });
+      showToast('Category added');
+      renderCatalog();
+    }
+    async function addLocation(e) {
+      e.preventDefault();
+      await req('/admin/locations', { method: 'POST', body: JSON.stringify({ area: document.getElementById('locArea').value, locality: document.getElementById('locLocality').value, pincode: document.getElementById('locPin').value, isPopular: true }) });
+      showToast('Location added');
+      renderCatalog();
+    }
+    async function addBanner(e) {
+      e.preventDefault();
+      await req('/admin/banners', { method: 'POST', body: JSON.stringify({ title: document.getElementById('bTitle').value, subtitle: document.getElementById('bSub').value }) });
+      showToast('Banner added');
+      renderCatalog();
+    }
+    async function delItem(path) {
+      await req(path, { method: 'DELETE' });
+      showToast('Removed');
+      renderCatalog();
+    }
+
+    async function renderSettings() {
+      const s = (await req('/settings')).data;
+      document.getElementById('tabContent').innerHTML = `
+        <h1 style="margin-bottom:18px;color:var(--brand)">CMS &amp; App Settings</h1>
+        <div class="panel">
+          <form onsubmit="saveSettings(event)" style="display:flex;flex-direction:column;gap:12px">
+            <div class="form-grid">
+              <div class="field"><label>App Name</label><input id="sName" value="${s.appName}" /></div>
+              <div class="field"><label>Default City</label><input id="sCity" value="${s.defaultCity}" /></div>
+              <div class="field"><label>Support Phone</label><input id="sPhone" value="${s.supportPhone}" /></div>
+              <div class="field"><label>Support Email</label><input id="sEmail" value="${s.supportEmail}" /></div>
+              <div class="field"><label>Support WhatsApp</label><input id="sWa" value="${s.supportWhatsapp}" /></div>
+            </div>
+            <div class="field"><label>About Us</label><textarea id="sAbout" rows="3">${s.aboutUs}</textarea></div>
+            <div class="field"><label>Privacy Policy</label><textarea id="sPrivacy" rows="3">${s.privacyPolicy}</textarea></div>
+            <div class="field"><label>Terms &amp; Conditions</label><textarea id="sTerms" rows="3">${s.termsConditions}</textarea></div>
+            <div><button type="submit" class="btn-primary">Save Settings</button></div>
+          </form>
+        </div>`;
+    }
+
+    async function saveSettings(e) {
+      e.preventDefault();
+      await req('/admin/settings', {
+        method: 'PUT',
+        body: JSON.stringify({
+          appName: document.getElementById('sName').value,
+          defaultCity: document.getElementById('sCity').value,
+          supportPhone: document.getElementById('sPhone').value,
+          supportEmail: document.getElementById('sEmail').value,
+          supportWhatsapp: document.getElementById('sWa').value,
+          aboutUs: document.getElementById('sAbout').value,
+          privacyPolicy: document.getElementById('sPrivacy').value,
+          termsConditions: document.getElementById('sTerms').value,
+        }),
+      });
+      showToast('Settings saved! Reflected in both Website & Flutter App.');
+    }
+
+    function closeAdminModal() {
+      document.getElementById('adminModal').classList.remove('open');
+    }
+    document.getElementById('adminModal').addEventListener('click', (e) => {
+      if (e.target.id === 'adminModal') closeAdminModal();
+    });
+
+    if (token) enterAdmin();
+  </script>
+</body>
+</html>

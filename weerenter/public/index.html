@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WeeRenter Surat — Verified Homes, Villas & Commercial Spaces</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a class="logo" href="./">
+        <span class="logo-badge">W</span>
+        <span id="siteName">WeeRenter Surat</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#listings" class="btn-ghost">Browse Properties</a>
+        <a href="#areas" class="btn-ghost">Surat Areas</a>
+        <a href="#about" class="btn-ghost">About</a>
+        <a id="adminLink" href="admin" class="btn-accent">Admin Panel</a>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="container">
+      <h1>Find Your Next Property in Surat, Gujarat</h1>
+      <p>Direct owner &amp; builder listings across Vesu, Adajan, Piplod, Pal, City Light &amp; Athwa — verified with Survey Numbers by WeeRenter Admin.</p>
+      <form class="search-box" id="searchForm">
+        <select id="fListingType">
+          <option value="">Buy &amp; Rent</option>
+          <option value="buy">Buy</option>
+          <option value="rent">Rent</option>
+        </select>
+        <select id="fArea">
+          <option value="">All Surat Areas</option>
+        </select>
+        <input id="fKeyword" type="text" placeholder="Search 3 BHK Vesu, Villa, Office, Survey #..." />
+        <button type="submit" class="btn-accent">Search</button>
+      </form>
+    </div>
+  </section>
+
+  <main class="container">
+    <section class="section" id="areas">
+      <div class="section-header">
+        <h2>Popular Localities in Surat</h2>
+        <button class="btn-outline btn-sm" onclick="resetFilters()">Reset Filters</button>
+      </div>
+      <div class="chips" id="locationChips"></div>
+    </section>
+
+    <section class="section" style="padding-top:0">
+      <div class="section-header">
+        <h2>Categories</h2>
+      </div>
+      <div class="chips" id="categoryChips"></div>
+    </section>
+
+    <section class="section" id="listings">
+      <div class="section-header">
+        <h2 id="listingsHeading">Verified Properties</h2>
+        <div style="display:flex;gap:10px;align-items:center">
+          <span id="resultCount" style="color:var(--muted);font-size:0.9rem;font-weight:600"></span>
+          <select id="fSort" class="btn-outline" onchange="loadProperties()">
+            <option value="latest">Latest First</option>
+            <option value="price_asc">Price: Low to High</option>
+            <option value="price_desc">Price: High to Low</option>
+            <option value="popular">Most Viewed</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid" id="propertyGrid"></div>
+    </section>
+  </main>
+
+  <footer class="footer" id="about">
+    <div class="container footer-grid">
+      <div>
+        <h3 style="color:#fff;margin-bottom:8px" id="footerTitle">WeeRenter Surat</h3>
+        <p id="footerAbout" style="font-size:0.9rem;line-height:1.6"></p>
+      </div>
+      <div>
+        <h4 style="color:#fff;margin-bottom:8px">Support Helpdesk</h4>
+        <p id="footerPhone" style="font-size:0.9rem"></p>
+        <p id="footerEmail" style="font-size:0.9rem"></p>
+      </div>
+      <div>
+        <h4 style="color:#fff;margin-bottom:8px">Quick Links</h4>
+        <p><a href="admin" style="color:#fbbf24;font-weight:600">Admin Panel Login &rarr;</a></p>
+        <p><a href="api/health" style="color:#94a3b8;font-size:0.88rem">API Health Status</a></p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Property Detail & Enquiry Modal -->
+  <div class="modal-backdrop" id="detailModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="mTitle" style="font-size:1.1rem;color:var(--brand)">Property Details</h3>
+        <button class="close-btn" onclick="closeModal()">&times;</button>
+      </div>
+      <div class="modal-body" id="mBody"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const BASE = window.location.pathname.replace(/\/+$/, '');
+    const api = (p) => `${BASE}/api${p}`;
+    const asset = (p) => {
+      if (!p) return `${BASE}/uploads/samples/vesu-villa.svg`;
+      if (p.startsWith('http://') || p.startsWith('https://')) return p;
+      return `${BASE}${p.startsWith('/') ? p : '/' + p}`;
+    };
+
+    const state = { area: '', categoryId: '', listingType: '', q: '' };
+
+    function formatINR(n) {
+      const num = Number(n || 0);
+      if (num >= 10000000) return '₹' + (num / 10000000).toFixed(2) + ' Cr';
+      if (num >= 100000) return '₹' + (num / 100000).toFixed(2) + ' Lac';
+      return '₹' + num.toLocaleString('en-IN');
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 3200);
+    }
+
+    async function init() {
+      const [homeRes, settingsRes] = await Promise.all([
+        fetch(api('/properties/home')).then((r) => r.json()),
+        fetch(api('/settings')).then((r) => r.json()),
+      ]);
+
+      if (settingsRes.success && settingsRes.data) {
+        const s = settingsRes.data;
+        document.getElementById('siteName').textContent = s.appName;
+        document.getElementById('footerTitle').textContent = s.appName;
+        document.getElementById('footerAbout').textContent = s.aboutUs;
+        document.getElementById('footerPhone').textContent = 'Phone: ' + s.supportPhone;
+        document.getElementById('footerEmail').textContent = 'Email: ' + s.supportEmail;
+      }
+
+      if (homeRes.success && homeRes.data) {
+        const { allLocations, categories } = homeRes.data;
+        const areaSel = document.getElementById('fArea');
+        allLocations.forEach((l) => {
+          const opt = document.createElement('option');
+          opt.value = l.area;
+          opt.textContent = `${l.area} (${l.locality})`;
+          areaSel.appendChild(opt);
+        });
+
+        document.getElementById('locationChips').innerHTML = allLocations
+          .map((l) => `<button class="chip" data-area="${l.area}" onclick="selectArea('${l.area}')">${l.area}</button>`)
+          .join('');
+
+        document.getElementById('categoryChips').innerHTML = categories
+          .map((c) => `<button class="chip" data-cat="${c._id}" onclick="selectCat('${c._id}')">${c.name}</button>`)
+          .join('');
+      }
+
+      loadProperties();
+    }
+
+    function selectArea(area) {
+      state.area = state.area === area ? '' : area;
+      document.getElementById('fArea').value = state.area;
+      document.querySelectorAll('[data-area]').forEach((b) => b.classList.toggle('active', b.dataset.area === state.area));
+      loadProperties();
+    }
+
+    function selectCat(catId) {
+      state.categoryId = state.categoryId === catId ? '' : catId;
+      document.querySelectorAll('[data-cat]').forEach((b) => b.classList.toggle('active', b.dataset.cat === state.categoryId));
+      loadProperties();
+    }
+
+    function resetFilters() {
+      state.area = '';
+      state.categoryId = '';
+      state.listingType = '';
+      state.q = '';
+      document.getElementById('fArea').value = '';
+      document.getElementById('fListingType').value = '';
+      document.getElementById('fKeyword').value = '';
+      document.querySelectorAll('.chip').forEach((b) => b.classList.remove('active'));
+      loadProperties();
+    }
+
+    document.getElementById('searchForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      state.listingType = document.getElementById('fListingType').value;
+      state.area = document.getElementById('fArea').value;
+      state.q = document.getElementById('fKeyword').value.trim();
+      loadProperties();
+    });
+
+    async function loadProperties() {
+      const params = new URLSearchParams();
+      if (state.q) params.set('q', state.q);
+      if (state.area) params.set('area', state.area);
+      if (state.categoryId) params.set('categoryId', state.categoryId);
+      if (state.listingType) params.set('listingType', state.listingType);
+      params.set('sort', document.getElementById('fSort').value);
+
+      const res = await fetch(api('/properties?' + params.toString())).then((r) => r.json());
+      const list = res.data || [];
+      document.getElementById('resultCount').textContent = `${res.total || list.length} listings`;
+
+      const grid = document.getElementById('propertyGrid');
+      if (!list.length) {
+        grid.innerHTML = `<div class="panel" style="grid-column:1/-1;text-align:center;color:var(--muted)">No properties match your current filters. Try resetting filters.</div>`;
+        return;
+      }
+
+      grid.innerHTML = list.map((p) => `
+        <article class="card" onclick="openProperty('${p._id}')">
+          <div class="card-media">
+            <img src="${asset(p.images && p.images[0])}" alt="${p.title}" loading="lazy" />
+            <div class="badge-row">
+              <span class="badge ${p.listingType === 'rent' ? 'badge-rent' : 'badge-buy'}">${p.listingType}</span>
+              ${p.isVerified ? '<span class="badge badge-verified">✓ Verified</span>' : ''}
+              ${p.isFeatured ? '<span class="badge badge-featured">★ Featured</span>' : ''}
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="price">${formatINR(p.price)}${p.listingType === 'rent' ? ' <span style="font-size:0.8rem;font-weight:600;color:var(--muted)">/ month</span>' : ''}</div>
+            <div class="card-title">${p.title}</div>
+            <div class="card-meta">
+              <span>📍 ${p.area}, ${p.city}</span>
+              ${p.bhk ? `<span>🛏 ${p.bhk} BHK</span>` : ''}
+              ${p.sizeSqFt ? `<span>📐 ${p.sizeSqFt} sq.ft</span>` : ''}
+            </div>
+            <div class="card-footer">
+              <span>${p.categoryName}</span>
+              <span>${p.surveyNumber ? 'Survey: ' + p.surveyNumber : p.viewsCount + ' views'}</span>
+            </div>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    async function openProperty(id) {
+      const res = await fetch(api('/properties/' + id)).then((r) => r.json());
+      if (!res.success) return;
+      const p = res.data;
+      document.getElementById('mTitle').textContent = p.title;
+      document.getElementById('mBody').innerHTML = `
+        <img src="${asset(p.images && p.images[0])}" style="width:100%;height:260px;object-fit:cover;border-radius:12px;margin-bottom:16px" />
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+          <div class="price" style="font-size:1.5rem">${formatINR(p.price)}${p.listingType === 'rent' ? ' / mo' : ''}</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            ${p.isVerified ? '<span class="badge badge-verified">✓ Verified</span>' : ''}
+            ${p.surveyNumber ? `<span class="badge badge-featured">Survey # ${p.surveyNumber}</span>` : ''}
+          </div>
+        </div>
+        <p style="color:var(--muted);margin-bottom:14px">📍 ${p.address || `${p.locality}, ${p.area}, ${p.city}`}</p>
+        <p style="margin-bottom:16px">${p.description || 'No description provided.'}</p>
+        <div class="kpi-grid" style="margin-bottom:18px">
+          <div class="kpi"><div class="label">Category</div><div class="value" style="font-size:1rem">${p.categoryName}</div></div>
+          <div class="kpi"><div class="label">Area</div><div class="value" style="font-size:1rem">${p.sizeSqFt || '-'} sq.ft</div></div>
+          <div class="kpi"><div class="label">Configuration</div><div class="value" style="font-size:1rem">${p.bhk ? p.bhk + ' BHK' : 'Commercial'}</div></div>
+          <div class="kpi"><div class="label">Furnishing</div><div class="value" style="font-size:1rem;text-transform:capitalize">${p.furnishing}</div></div>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px">
+          ${p.sellerPhone ? `<a class="btn-primary" href="tel:${p.sellerPhone}">📞 Call ${p.sellerName}</a>` : ''}
+          ${p.sellerWhatsapp ? `<a class="btn-success" target="_blank" href="https://wa.me/${p.sellerWhatsapp}?text=${encodeURIComponent('Hi, I am interested in ' + p.title)}">💬 WhatsApp</a>` : ''}
+          ${p.googleMapsUrl ? `<a class="btn-outline" target="_blank" href="${p.googleMapsUrl}">🗺 Open in Google Maps</a>` : ''}
+        </div>
+        <div class="panel" style="background:#f8fafc;margin-bottom:0">
+          <h4 style="margin-bottom:10px;color:var(--brand)">Send Enquiry to Seller &amp; Admin</h4>
+          <form onsubmit="submitEnquiry(event, '${p._id}', '${p.title.replace(/'/g, "\\'")}', '${p.sellerId}')">
+            <div class="form-grid">
+              <div class="field"><label>Your Name *</label><input id="eName" required placeholder="Full name" /></div>
+              <div class="field"><label>Mobile Number *</label><input id="ePhone" required placeholder="10-digit mobile" /></div>
+              <div class="field"><label>Email</label><input id="eEmail" type="email" placeholder="you@example.com" /></div>
+              <div class="field"><label>Message *</label><input id="eMsg" required value="I am interested in this property. Please share details." /></div>
+            </div>
+            <button type="submit" class="btn-accent" style="margin-top:12px">Submit Enquiry</button>
+          </form>
+        </div>
+      `;
+      document.getElementById('detailModal').classList.add('open');
+    }
+
+    async function submitEnquiry(e, propertyId, propertyTitle, sellerId) {
+      e.preventDefault();
+      const res = await fetch(api('/enquiries'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          propertyId,
+          propertyTitle,
+          sellerId,
+          buyerName: document.getElementById('eName').value.trim(),
+          buyerPhone: document.getElementById('ePhone').value.trim(),
+          buyerEmail: document.getElementById('eEmail').value.trim(),
+          message: document.getElementById('eMsg').value.trim(),
+          enquiryType: 'property',
+        }),
+      }).then((r) => r.json());
+      if (res.success) {
+        showToast('Enquiry sent successfully!');
+        closeModal();
+      } else {
+        showToast(res.message || 'Failed to send enquiry');
+      }
+    }
+
+    function closeModal() {
+      document.getElementById('detailModal').classList.remove('open');
+    }
+    document.getElementById('detailModal').addEventListener('click', (e) => {
+      if (e.target.id === 'detailModal') closeModal();
+    });
+
+    init();
+  </script>
+</body>
+</html>
