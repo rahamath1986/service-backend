@@ -26,6 +26,7 @@ router.get('/dashboard', (_req, res) => {
         buyers: users.filter((u) => u.role === 'buyer').length,
         totalEnquiries: enquiries.length,
         newEnquiries: enquiries.filter((e) => e.status === 'new').length,
+        openReports: (db.reports || []).filter((r) => r.status === 'open').length,
         totalViews: props.reduce((sum, p) => sum + (p.viewsCount || 0), 0),
       },
       pendingListings: props.filter((p) => p.approvalStatus === 'pending').slice(0, 10),
@@ -242,6 +243,29 @@ router.delete('/banners/:id', (req, res) => {
   db.banners = db.banners.filter((b) => b._id !== req.params.id);
   saveStore();
   res.json({ success: true });
+});
+
+// Reports moderation
+router.get('/reports', (_req, res) => {
+  res.json({ success: true, data: getDb().reports || [] });
+});
+router.patch('/reports/:id', (req, res) => {
+  const db = getDb();
+  const rep = (db.reports || []).find((r) => r._id === req.params.id);
+  if (!rep) return res.status(404).json({ success: false, message: 'Report not found' });
+  if (['open', 'dismissed', 'actioned'].includes(req.body.status)) {
+    rep.status = req.body.status;
+  }
+  if (req.body.deactivateProperty) {
+    const prop = db.properties.find((p) => p._id === rep.propertyId);
+    if (prop) {
+      prop.isActive = false;
+      prop.updatedAt = new Date().toISOString();
+    }
+    rep.status = 'actioned';
+  }
+  saveStore();
+  res.json({ success: true, data: rep });
 });
 
 // PUT /api/admin/settings

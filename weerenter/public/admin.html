@@ -37,6 +37,7 @@
       <button class="side-btn" data-tab="properties" onclick="switchTab('properties')">🏠 Properties &amp; Approvals</button>
       <button class="side-btn" data-tab="users" onclick="switchTab('users')">👥 Users</button>
       <button class="side-btn" data-tab="enquiries" onclick="switchTab('enquiries')">💬 Enquiries &amp; Support</button>
+      <button class="side-btn" data-tab="reports" onclick="switchTab('reports')">🚩 Reported Ads</button>
       <button class="side-btn" data-tab="catalog" onclick="switchTab('catalog')">📍 Categories, Areas &amp; Banners</button>
       <button class="side-btn" data-tab="settings" onclick="switchTab('settings')">⚙️ CMS &amp; App Settings</button>
       <div style="margin-top:auto;padding-top:16px;border-top:1px solid rgba(255,255,255,0.12);display:flex;flex-direction:column;gap:8px">
@@ -145,6 +146,7 @@
       if (tab === 'properties') renderProperties();
       if (tab === 'users') renderUsers();
       if (tab === 'enquiries') renderEnquiries();
+      if (tab === 'reports') renderReports();
       if (tab === 'catalog') renderCatalog();
       if (tab === 'settings') renderSettings();
     }
@@ -160,6 +162,7 @@
           <div class="kpi"><div class="label">Live Approved</div><div class="value" style="color:var(--success)">${stats.approvedProperties}</div></div>
           <div class="kpi"><div class="label">Total Users</div><div class="value">${stats.totalUsers}</div></div>
           <div class="kpi"><div class="label">New Enquiries</div><div class="value" style="color:#0284c7">${stats.newEnquiries}</div></div>
+          <div class="kpi"><div class="label">Open Reports</div><div class="value" style="color:var(--danger)">${stats.openReports || 0}</div></div>
           <div class="kpi"><div class="label">Total Views</div><div class="value">${stats.totalViews}</div></div>
         </div>
         <div class="panel">
@@ -413,6 +416,37 @@
       await req(`/admin/enquiries/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) });
       showToast('Enquiry status updated');
       renderEnquiries();
+    }
+
+    async function renderReports() {
+      const list = (await req('/admin/reports')).data || [];
+      document.getElementById('tabContent').innerHTML = `
+        <h1 style="margin-bottom:18px;color:var(--brand)">🚩 Reported Ads Moderation (${list.length})</h1>
+        <div class="panel" style="overflow-x:auto">
+          ${list.length ? `
+          <table>
+            <thead><tr><th>Property</th><th>Reported By</th><th>Reason &amp; Details</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody>
+              ${list.map((r) => `
+                <tr>
+                  <td><strong>${r.propertyTitle}</strong></td>
+                  <td>${r.reporterName}<br><span style="color:var(--muted)">${r.reporterPhone || ''}</span></td>
+                  <td><strong>${r.reason}</strong><br><span style="color:var(--muted)">${r.details || ''}</span></td>
+                  <td><span class="badge badge-${r.status === 'open' ? 'rejected' : 'approved'}">${r.status}</span></td>
+                  <td style="display:flex;gap:6px;flex-wrap:wrap">
+                    <button class="btn-outline btn-sm" onclick="handleReport('${r._id}', { status: 'dismissed' })">Dismiss</button>
+                    <button class="btn-danger btn-sm" onclick="handleReport('${r._id}', { deactivateProperty: true })">Deactivate Ad</button>
+                  </td>
+                </tr>`).join('')}
+            </tbody>
+          </table>` : '<p style="color:var(--muted)">No reported ads 🎉</p>'}
+        </div>`;
+    }
+
+    async function handleReport(id, payload) {
+      await req(`/admin/reports/${id}`, { method: 'PATCH', body: JSON.stringify(payload) });
+      showToast(payload.deactivateProperty ? 'Ad deactivated & report actioned' : 'Report dismissed');
+      renderReports();
     }
 
     async function renderCatalog() {

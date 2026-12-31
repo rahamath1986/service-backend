@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>WeeRenter Surat — Verified Homes, Villas & Commercial Spaces</title>
+  <title>WeeRenter Surat — Buy, Rent &amp; Sell Verified Properties</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -13,19 +13,22 @@
         <span class="logo-badge">W</span>
         <span id="siteName">WeeRenter Surat</span>
       </a>
-      <nav class="nav-links">
-        <a href="#listings" class="btn-ghost">Browse Properties</a>
-        <a href="#areas" class="btn-ghost">Surat Areas</a>
-        <a href="#about" class="btn-ghost">About</a>
-        <a id="adminLink" href="admin" class="btn-accent">Admin Panel</a>
+      <nav class="nav-links" id="navLinks">
+        <button class="btn-ghost" onclick="openSavedModal()">♥ Saved</button>
+        <button class="btn-ghost" onclick="openChatsModal()">💬 Chats</button>
+        <button class="btn-ghost" onclick="openMyAdsModal()">📋 My Ads</button>
+        <button class="btn-ghost" onclick="openNotificationsModal()">🔔<span id="notifBadge"></span></button>
+        <button class="btn-ghost" id="authBtn" onclick="openAuthModal()">Sign In</button>
+        <button class="btn-accent" onclick="openSellModal()">+ SELL</button>
+        <a href="admin" class="btn-ghost" style="border:1px solid rgba(255,255,255,0.28)">Admin</a>
       </nav>
     </div>
   </header>
 
   <section class="hero">
     <div class="container">
-      <h1>Find Your Next Property in Surat, Gujarat</h1>
-      <p>Direct owner &amp; builder listings across Vesu, Adajan, Piplod, Pal, City Light &amp; Athwa — verified with Survey Numbers by WeeRenter Admin.</p>
+      <h1>Buy, Rent &amp; Sell Verified Properties in Surat</h1>
+      <p>OLX-style direct owner &amp; builder marketplace across Vesu, Adajan, Piplod, Pal, City Light &amp; Althan — with Survey # verification, instant chat, and offers.</p>
       <form class="search-box" id="searchForm">
         <select id="fListingType">
           <option value="">Buy &amp; Rent</option>
@@ -38,6 +41,7 @@
         <input id="fKeyword" type="text" placeholder="Search 3 BHK Vesu, Villa, Office, Survey #..." />
         <button type="submit" class="btn-accent">Search</button>
       </form>
+      <div class="banner-strip" id="bannerStrip"></div>
     </div>
   </section>
 
@@ -45,30 +49,67 @@
     <section class="section" id="areas">
       <div class="section-header">
         <h2>Popular Localities in Surat</h2>
-        <button class="btn-outline btn-sm" onclick="resetFilters()">Reset Filters</button>
+        <button class="btn-outline btn-sm" onclick="resetFilters()">Reset All Filters</button>
       </div>
       <div class="chips" id="locationChips"></div>
     </section>
 
     <section class="section" style="padding-top:0">
       <div class="section-header">
-        <h2>Categories</h2>
+        <h2>Browse by Category</h2>
+        <div class="chips">
+          <button class="chip active" data-group="" onclick="selectGroup('')">All</button>
+          <button class="chip" data-group="residential" onclick="selectGroup('residential')">Residential</button>
+          <button class="chip" data-group="commercial" onclick="selectGroup('commercial')">Commercial</button>
+        </div>
       </div>
       <div class="chips" id="categoryChips"></div>
     </section>
 
-    <section class="section" id="listings">
-      <div class="section-header">
-        <h2 id="listingsHeading">Verified Properties</h2>
-        <div style="display:flex;gap:10px;align-items:center">
-          <span id="resultCount" style="color:var(--muted);font-size:0.9rem;font-weight:600"></span>
-          <select id="fSort" class="btn-outline" onchange="loadProperties()">
+    <!-- OLX Advanced Filter Bar -->
+    <section class="section" id="listings" style="padding-top:0">
+      <div class="filter-bar">
+        <div class="field"><label>Min Price (₹)</label><input id="fMinPrice" type="number" placeholder="e.g. 20000" /></div>
+        <div class="field"><label>Max Price (₹)</label><input id="fMaxPrice" type="number" placeholder="e.g. 25000000" /></div>
+        <div class="field">
+          <label>BHK</label>
+          <select id="fBhk">
+            <option value="">Any BHK</option>
+            <option value="1">1+ BHK</option>
+            <option value="2">2+ BHK</option>
+            <option value="3">3+ BHK</option>
+            <option value="4">4+ BHK</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Furnishing</label>
+          <select id="fFurnishing">
+            <option value="">Any</option>
+            <option value="furnished">Furnished</option>
+            <option value="semi-furnished">Semi-Furnished</option>
+            <option value="unfurnished">Unfurnished</option>
+          </select>
+        </div>
+        <div class="field"><label>Survey Number</label><input id="fSurvey" placeholder="e.g. SRT-VSU" /></div>
+        <div class="field">
+          <label>Sort By</label>
+          <select id="fSort" onchange="loadProperties()">
             <option value="latest">Latest First</option>
             <option value="price_asc">Price: Low to High</option>
             <option value="price_desc">Price: High to Low</option>
+            <option value="size_desc">Largest Area</option>
             <option value="popular">Most Viewed</option>
           </select>
         </div>
+        <label style="display:flex;align-items:center;gap:6px;font-size:0.86rem;font-weight:600;padding-bottom:8px;cursor:pointer">
+          <input type="checkbox" id="fVerified" onchange="loadProperties()" /> Verified Only
+        </label>
+        <button class="btn-primary" onclick="loadProperties()">Apply Filters</button>
+      </div>
+
+      <div class="section-header">
+        <h2 id="listingsHeading">Verified Properties in Surat</h2>
+        <span id="resultCount" style="color:var(--muted);font-size:0.9rem;font-weight:600"></span>
       </div>
       <div class="grid" id="propertyGrid"></div>
     </section>
@@ -87,17 +128,18 @@
       </div>
       <div>
         <h4 style="color:#fff;margin-bottom:8px">Quick Links</h4>
-        <p><a href="admin" style="color:#fbbf24;font-weight:600">Admin Panel Login &rarr;</a></p>
+        <p><a href="#" onclick="openSellModal();return false" style="color:#fbbf24;font-weight:600">+ Post Free Property Ad</a></p>
+        <p><a href="admin" style="color:#94a3b8;font-size:0.88rem">Admin Panel Login &rarr;</a></p>
         <p><a href="api/health" style="color:#94a3b8;font-size:0.88rem">API Health Status</a></p>
       </div>
     </div>
   </footer>
 
-  <!-- Property Detail & Enquiry Modal -->
-  <div class="modal-backdrop" id="detailModal">
+  <!-- Reusable Modal -->
+  <div class="modal-backdrop" id="mainModal">
     <div class="modal">
       <div class="modal-head">
-        <h3 id="mTitle" style="font-size:1.1rem;color:var(--brand)">Property Details</h3>
+        <h3 id="mTitle" style="font-size:1.1rem;color:var(--brand)">Details</h3>
         <button class="close-btn" onclick="closeModal()">&times;</button>
       </div>
       <div class="modal-body" id="mBody"></div>
@@ -115,13 +157,33 @@
       return `${BASE}${p.startsWith('/') ? p : '/' + p}`;
     };
 
-    const state = { area: '', categoryId: '', listingType: '', q: '' };
+    let authToken = localStorage.getItem('weerenter_web_token') || '';
+    let currentUser = null;
+    let categoriesCache = [];
+    let locationsCache = [];
+    let galleryImages = [];
+    let galleryIdx = 0;
+
+    const state = { area: '', categoryId: '', categoryGroup: '', listingType: '', q: '' };
 
     function formatINR(n) {
       const num = Number(n || 0);
       if (num >= 10000000) return '₹' + (num / 10000000).toFixed(2) + ' Cr';
       if (num >= 100000) return '₹' + (num / 100000).toFixed(2) + ' Lac';
       return '₹' + num.toLocaleString('en-IN');
+    }
+
+    function timeAgo(iso) {
+      if (!iso) return 'Recently';
+      const hrs = Math.floor((Date.now() - new Date(iso).getTime()) / 3600000);
+      if (hrs < 1) return 'Just now';
+      if (hrs < 24) return `${hrs}h ago`;
+      const days = Math.floor(hrs / 24);
+      return days === 1 ? 'Yesterday' : `${days}d ago`;
+    }
+
+    function esc(s) {
+      return String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
 
     function showToast(msg) {
@@ -131,10 +193,55 @@
       setTimeout(() => t.classList.remove('show'), 3200);
     }
 
+    async function apiFetch(path, opts = {}) {
+      const headers = { ...(opts.headers || {}) };
+      if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+      if (opts.body && !(opts.body instanceof FormData) && !headers['Content-Type']) {
+        headers['Content-Type'] = 'application/json';
+      }
+      const res = await fetch(api(path), { ...opts, headers });
+      return res.json();
+    }
+
+    async function restoreUser() {
+      if (!authToken) return updateAuthUI();
+      try {
+        const res = await apiFetch('/auth/profile');
+        if (res.success && res.user) {
+          currentUser = res.user;
+          refreshNotifBadge();
+        } else {
+          authToken = '';
+          localStorage.removeItem('weerenter_web_token');
+        }
+      } catch {}
+      updateAuthUI();
+    }
+
+    function updateAuthUI() {
+      const btn = document.getElementById('authBtn');
+      if (currentUser) {
+        btn.textContent = `👤 ${currentUser.name.split(' ')[0]}`;
+        btn.onclick = openProfileMenuModal;
+      } else {
+        btn.textContent = 'Sign In';
+        btn.onclick = openAuthModal;
+        document.getElementById('notifBadge').innerHTML = '';
+      }
+    }
+
+    async function refreshNotifBadge() {
+      if (!currentUser) return;
+      const res = await apiFetch('/notifications');
+      const unread = (res.data || []).filter((n) => !n.isRead).length;
+      document.getElementById('notifBadge').innerHTML = unread ? `<span class="pill-count">${unread}</span>` : '';
+    }
+
     async function init() {
+      await restoreUser();
       const [homeRes, settingsRes] = await Promise.all([
-        fetch(api('/properties/home')).then((r) => r.json()),
-        fetch(api('/settings')).then((r) => r.json()),
+        apiFetch('/properties/home'),
+        apiFetch('/settings'),
       ]);
 
       if (settingsRes.success && settingsRes.data) {
@@ -147,7 +254,10 @@
       }
 
       if (homeRes.success && homeRes.data) {
-        const { allLocations, categories } = homeRes.data;
+        const { allLocations, categories, banners } = homeRes.data;
+        categoriesCache = categories || [];
+        locationsCache = allLocations || [];
+
         const areaSel = document.getElementById('fArea');
         allLocations.forEach((l) => {
           const opt = document.createElement('option');
@@ -156,16 +266,32 @@
           areaSel.appendChild(opt);
         });
 
+        document.getElementById('bannerStrip').innerHTML = (banners || []).map((b) => `
+          <div class="banner-card" style="background-image:url('${asset(b.imageUrl)}')" onclick="applyBannerFilter('${esc(b.linkType)}','${esc(b.linkValue)}')">
+            <div style="font-weight:800;font-size:1.05rem;margin-bottom:4px">${esc(b.title)}</div>
+            <div style="font-size:0.84rem;color:#e2e8f0">${esc(b.subtitle)}</div>
+          </div>
+        `).join('');
+
         document.getElementById('locationChips').innerHTML = allLocations
-          .map((l) => `<button class="chip" data-area="${l.area}" onclick="selectArea('${l.area}')">${l.area}</button>`)
+          .map((l) => `<button class="chip" data-area="${esc(l.area)}" onclick="selectArea('${esc(l.area)}')">${esc(l.area)}</button>`)
           .join('');
 
         document.getElementById('categoryChips').innerHTML = categories
-          .map((c) => `<button class="chip" data-cat="${c._id}" onclick="selectCat('${c._id}')">${c.name}</button>`)
+          .map((c) => `<button class="chip" data-cat="${c._id}" onclick="selectCat('${c._id}')">${esc(c.name)}</button>`)
           .join('');
       }
 
       loadProperties();
+    }
+
+    function applyBannerFilter(type, value) {
+      resetFilters(false);
+      if (type === 'area') { state.area = value; document.getElementById('fArea').value = value; }
+      if (type === 'listingType') { state.listingType = value; document.getElementById('fListingType').value = value; }
+      if (type === 'categoryGroup') { state.categoryGroup = value; }
+      loadProperties();
+      document.getElementById('listings').scrollIntoView({ behavior: 'smooth' });
     }
 
     function selectArea(area) {
@@ -181,16 +307,22 @@
       loadProperties();
     }
 
-    function resetFilters() {
-      state.area = '';
-      state.categoryId = '';
-      state.listingType = '';
-      state.q = '';
-      document.getElementById('fArea').value = '';
-      document.getElementById('fListingType').value = '';
-      document.getElementById('fKeyword').value = '';
-      document.querySelectorAll('.chip').forEach((b) => b.classList.remove('active'));
+    function selectGroup(group) {
+      state.categoryGroup = group;
+      document.querySelectorAll('[data-group]').forEach((b) => b.classList.toggle('active', b.dataset.group === group));
       loadProperties();
+    }
+
+    function resetFilters(reload = true) {
+      state.area = ''; state.categoryId = ''; state.categoryGroup = ''; state.listingType = ''; state.q = '';
+      ['fArea', 'fListingType', 'fKeyword', 'fMinPrice', 'fMaxPrice', 'fBhk', 'fFurnishing', 'fSurvey'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      document.getElementById('fVerified').checked = false;
+      document.querySelectorAll('.chip').forEach((b) => b.classList.remove('active'));
+      document.querySelector('[data-group=""]')?.classList.add('active');
+      if (reload) loadProperties();
     }
 
     document.getElementById('searchForm').addEventListener('submit', (e) => {
@@ -206,119 +338,538 @@
       if (state.q) params.set('q', state.q);
       if (state.area) params.set('area', state.area);
       if (state.categoryId) params.set('categoryId', state.categoryId);
+      if (state.categoryGroup) params.set('categoryGroup', state.categoryGroup);
       if (state.listingType) params.set('listingType', state.listingType);
+      const minP = document.getElementById('fMinPrice').value;
+      const maxP = document.getElementById('fMaxPrice').value;
+      const bhk = document.getElementById('fBhk').value;
+      const furn = document.getElementById('fFurnishing').value;
+      const survey = document.getElementById('fSurvey').value.trim();
+      if (minP) params.set('minPrice', minP);
+      if (maxP) params.set('maxPrice', maxP);
+      if (bhk) params.set('bhk', bhk);
+      if (furn) params.set('furnishing', furn);
+      if (survey) params.set('surveyNumber', survey);
+      if (document.getElementById('fVerified').checked) params.set('verifiedOnly', 'true');
       params.set('sort', document.getElementById('fSort').value);
 
-      const res = await fetch(api('/properties?' + params.toString())).then((r) => r.json());
+      const res = await apiFetch('/properties?' + params.toString());
       const list = res.data || [];
       document.getElementById('resultCount').textContent = `${res.total || list.length} listings`;
 
       const grid = document.getElementById('propertyGrid');
       if (!list.length) {
-        grid.innerHTML = `<div class="panel" style="grid-column:1/-1;text-align:center;color:var(--muted)">No properties match your current filters. Try resetting filters.</div>`;
+        grid.innerHTML = `<div class="panel" style="grid-column:1/-1;text-align:center;color:var(--muted)">No properties match your filters. Try resetting filters.</div>`;
         return;
       }
+      grid.innerHTML = list.map(renderPropertyCard).join('');
+    }
 
-      grid.innerHTML = list.map((p) => `
+    function renderPropertyCard(p) {
+      const imgCount = (p.images || []).length;
+      return `
         <article class="card" onclick="openProperty('${p._id}')">
           <div class="card-media">
-            <img src="${asset(p.images && p.images[0])}" alt="${p.title}" loading="lazy" />
+            <img src="${asset(p.images && p.images[0])}" alt="${esc(p.title)}" loading="lazy" />
             <div class="badge-row">
               <span class="badge ${p.listingType === 'rent' ? 'badge-rent' : 'badge-buy'}">${p.listingType}</span>
               ${p.isVerified ? '<span class="badge badge-verified">✓ Verified</span>' : ''}
               ${p.isFeatured ? '<span class="badge badge-featured">★ Featured</span>' : ''}
             </div>
+            <button class="fav-btn ${p.isFavorite ? 'active' : ''}" onclick="toggleFav(event, '${p._id}', this)" title="Save to Wishlist">${p.isFavorite ? '♥' : '♡'}</button>
+            ${imgCount > 1 ? `<span class="photo-count">📷 ${imgCount}</span>` : ''}
           </div>
           <div class="card-body">
-            <div class="price">${formatINR(p.price)}${p.listingType === 'rent' ? ' <span style="font-size:0.8rem;font-weight:600;color:var(--muted)">/ month</span>' : ''}</div>
-            <div class="card-title">${p.title}</div>
+            <div class="price">${formatINR(p.price)}${p.listingType === 'rent' ? ' <span style="font-size:0.8rem;font-weight:600;color:var(--muted)">/ mo</span>' : ''}</div>
+            <div class="card-title">${esc(p.title)}</div>
             <div class="card-meta">
-              <span>📍 ${p.area}, ${p.city}</span>
+              <span>📍 ${esc(p.area)}, ${esc(p.city)}</span>
               ${p.bhk ? `<span>🛏 ${p.bhk} BHK</span>` : ''}
               ${p.sizeSqFt ? `<span>📐 ${p.sizeSqFt} sq.ft</span>` : ''}
             </div>
             <div class="card-footer">
-              <span>${p.categoryName}</span>
-              <span>${p.surveyNumber ? 'Survey: ' + p.surveyNumber : p.viewsCount + ' views'}</span>
+              <span>${esc(p.surveyNumber ? 'Survey: ' + p.surveyNumber : p.categoryName)}</span>
+              <span>${timeAgo(p.updatedAt || p.createdAt)}</span>
             </div>
           </div>
         </article>
-      `).join('');
+      `;
     }
 
+    async function toggleFav(e, propId, btnEl) {
+      e.stopPropagation();
+      if (!currentUser) {
+        showToast('Sign in to save favorite properties');
+        return openAuthModal();
+      }
+      const res = await apiFetch('/favorites/toggle/' + propId, { method: 'POST' });
+      if (res.success) {
+        btnEl.classList.toggle('active', res.isFavorite);
+        btnEl.textContent = res.isFavorite ? '♥' : '♡';
+        showToast(res.isFavorite ? 'Added to Saved Ads ♥' : 'Removed from Saved Ads');
+      }
+    }
+
+    function openModal(title, html) {
+      document.getElementById('mTitle').textContent = title;
+      document.getElementById('mBody').innerHTML = html;
+      document.getElementById('mainModal').classList.add('open');
+    }
+    function closeModal() { document.getElementById('mainModal').classList.remove('open'); }
+    document.getElementById('mainModal').addEventListener('click', (e) => { if (e.target.id === 'mainModal') closeModal(); });
+
     async function openProperty(id) {
-      const res = await fetch(api('/properties/' + id)).then((r) => r.json());
+      const res = await apiFetch('/properties/' + id);
       if (!res.success) return;
+      if (currentUser) apiFetch('/auth/recently-viewed/' + id, { method: 'POST' }).catch(() => {});
       const p = res.data;
-      document.getElementById('mTitle').textContent = p.title;
-      document.getElementById('mBody').innerHTML = `
-        <img src="${asset(p.images && p.images[0])}" style="width:100%;height:260px;object-fit:cover;border-radius:12px;margin-bottom:16px" />
+      galleryImages = (p.images && p.images.length ? p.images : ['/uploads/samples/vesu-villa.svg']).map(asset);
+      galleryIdx = 0;
+
+      const shareUrl = `${window.location.origin}${BASE}/?property=${p._id}`;
+      openModal(p.title, `
+        <div class="gallery-main">
+          <img id="gMainImg" src="${galleryImages[0]}" alt="${esc(p.title)}" />
+          ${galleryImages.length > 1 ? `
+            <button class="gallery-nav prev" onclick="stepGallery(-1)">‹</button>
+            <button class="gallery-nav next" onclick="stepGallery(1)">›</button>` : ''}
+        </div>
+        ${galleryImages.length > 1 ? `<div class="thumbs" id="gThumbs">${galleryImages.map((u, i) => `<img src="${u}" class="${i === 0 ? 'active' : ''}" onclick="setGallery(${i})" />`).join('')}</div>` : ''}
+
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">
-          <div class="price" style="font-size:1.5rem">${formatINR(p.price)}${p.listingType === 'rent' ? ' / mo' : ''}</div>
+          <div class="price" style="font-size:1.55rem">${formatINR(p.price)}${p.listingType === 'rent' ? ' / mo' : ''}</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             ${p.isVerified ? '<span class="badge badge-verified">✓ Verified</span>' : ''}
-            ${p.surveyNumber ? `<span class="badge badge-featured">Survey # ${p.surveyNumber}</span>` : ''}
+            ${p.surveyNumber ? `<span class="badge badge-featured">Survey # ${esc(p.surveyNumber)}</span>` : ''}
+            <button class="btn-outline btn-sm" onclick="copyShareLink('${shareUrl}')">🔗 Share</button>
+            <button class="btn-outline btn-sm" style="color:var(--danger)" onclick="openReportModal('${p._id}','${esc(p.title)}')">🚩 Report Ad</button>
           </div>
         </div>
-        <p style="color:var(--muted);margin-bottom:14px">📍 ${p.address || `${p.locality}, ${p.area}, ${p.city}`}</p>
-        <p style="margin-bottom:16px">${p.description || 'No description provided.'}</p>
-        <div class="kpi-grid" style="margin-bottom:18px">
-          <div class="kpi"><div class="label">Category</div><div class="value" style="font-size:1rem">${p.categoryName}</div></div>
+
+        <p style="color:var(--muted);margin-bottom:12px">📍 ${esc(p.address || `${p.locality}, ${p.area}, ${p.city}`)} • 👁 ${p.viewsCount} views</p>
+        <p style="margin-bottom:16px">${esc(p.description || 'No description provided.')}</p>
+
+        <div class="kpi-grid" style="margin-bottom:16px">
+          <div class="kpi"><div class="label">Category</div><div class="value" style="font-size:1rem">${esc(p.categoryName)}</div></div>
           <div class="kpi"><div class="label">Area</div><div class="value" style="font-size:1rem">${p.sizeSqFt || '-'} sq.ft</div></div>
           <div class="kpi"><div class="label">Configuration</div><div class="value" style="font-size:1rem">${p.bhk ? p.bhk + ' BHK' : 'Commercial'}</div></div>
-          <div class="kpi"><div class="label">Furnishing</div><div class="value" style="font-size:1rem;text-transform:capitalize">${p.furnishing}</div></div>
+          <div class="kpi"><div class="label">Furnishing</div><div class="value" style="font-size:1rem;text-transform:capitalize">${esc(p.furnishing)}</div></div>
         </div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px">
-          ${p.sellerPhone ? `<a class="btn-primary" href="tel:${p.sellerPhone}">📞 Call ${p.sellerName}</a>` : ''}
-          ${p.sellerWhatsapp ? `<a class="btn-success" target="_blank" href="https://wa.me/${p.sellerWhatsapp}?text=${encodeURIComponent('Hi, I am interested in ' + p.title)}">💬 WhatsApp</a>` : ''}
-          ${p.googleMapsUrl ? `<a class="btn-outline" target="_blank" href="${p.googleMapsUrl}">🗺 Open in Google Maps</a>` : ''}
+
+        <!-- OLX Seller Card + Chat / Make Offer -->
+        <div class="panel" style="background:#f8fafc">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+            <div>
+              <div style="font-weight:800;color:var(--brand)">Posted by ${esc(p.sellerName)}</div>
+              <div style="font-size:0.84rem;color:var(--muted)">📞 ${esc(p.sellerPhone || 'Contact via chat')}</div>
+            </div>
+            <button class="btn-outline btn-sm" onclick="openSellerProfile('${p.sellerId}')">View Seller Profile &amp; Ads &rarr;</button>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn-primary" onclick="openChatCompose('${p._id}','${p.sellerId}','${esc(p.title)}','${esc(p.sellerName)}', false)">💬 Chat with Seller</button>
+            <button class="btn-accent" onclick="openChatCompose('${p._id}','${p.sellerId}','${esc(p.title)}','${esc(p.sellerName)}', true)">💰 Make an Offer</button>
+            ${p.sellerPhone ? `<a class="btn-outline" href="tel:${p.sellerPhone}">📞 Call</a>` : ''}
+            ${p.sellerWhatsapp ? `<a class="btn-success" target="_blank" href="https://wa.me/${p.sellerWhatsapp}?text=${encodeURIComponent('Hi, I am interested in ' + p.title)}">WhatsApp</a>` : ''}
+            ${p.googleMapsUrl ? `<a class="btn-outline" target="_blank" href="${p.googleMapsUrl}">🗺 Maps</a>` : ''}
+          </div>
         </div>
-        <div class="panel" style="background:#f8fafc;margin-bottom:0">
-          <h4 style="margin-bottom:10px;color:var(--brand)">Send Enquiry to Seller &amp; Admin</h4>
-          <form onsubmit="submitEnquiry(event, '${p._id}', '${p.title.replace(/'/g, "\\'")}', '${p.sellerId}')">
+
+        <div class="panel" style="margin-bottom:0">
+          <h4 style="margin-bottom:10px;color:var(--brand)">Quick Property Enquiry</h4>
+          <form onsubmit="submitEnquiry(event, '${p._id}', '${esc(p.title)}', '${p.sellerId}')">
             <div class="form-grid">
-              <div class="field"><label>Your Name *</label><input id="eName" required placeholder="Full name" /></div>
-              <div class="field"><label>Mobile Number *</label><input id="ePhone" required placeholder="10-digit mobile" /></div>
-              <div class="field"><label>Email</label><input id="eEmail" type="email" placeholder="you@example.com" /></div>
+              <div class="field"><label>Your Name *</label><input id="eName" required value="${esc(currentUser?.name || '')}" placeholder="Full name" /></div>
+              <div class="field"><label>Mobile Number *</label><input id="ePhone" required value="${esc(currentUser?.phone || '')}" placeholder="10-digit mobile" /></div>
+              <div class="field"><label>Email</label><input id="eEmail" type="email" value="${esc(currentUser?.email || '')}" placeholder="you@example.com" /></div>
               <div class="field"><label>Message *</label><input id="eMsg" required value="I am interested in this property. Please share details." /></div>
             </div>
-            <button type="submit" class="btn-accent" style="margin-top:12px">Submit Enquiry</button>
+            <button type="submit" class="btn-primary" style="margin-top:10px">Submit Enquiry</button>
           </form>
         </div>
-      `;
-      document.getElementById('detailModal').classList.add('open');
+      `);
+    }
+
+    function setGallery(i) {
+      galleryIdx = (i + galleryImages.length) % galleryImages.length;
+      const img = document.getElementById('gMainImg');
+      if (img) img.src = galleryImages[galleryIdx];
+      document.querySelectorAll('#gThumbs img').forEach((el, idx) => el.classList.toggle('active', idx === galleryIdx));
+    }
+    function stepGallery(delta) { setGallery(galleryIdx + delta); }
+
+    function copyShareLink(url) {
+      navigator.clipboard?.writeText(url);
+      showToast('Listing link copied to clipboard!');
+    }
+
+    async function openSellerProfile(sellerId) {
+      const res = await apiFetch('/sellers/' + sellerId);
+      if (!res.success) return showToast('Seller profile unavailable');
+      const { seller, listings } = res.data;
+      openModal(`Seller: ${seller.name}`, `
+        <div class="panel" style="background:#f8fafc">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+            <div>
+              <h3 style="color:var(--brand)">${esc(seller.name)} ${seller.isVerified ? '<span class="badge badge-verified">✓ Verified</span>' : ''}</h3>
+              <div style="font-size:0.88rem;color:var(--muted)">${esc(seller.companyName || 'Individual Owner')} • ${esc(seller.area)}, ${esc(seller.city)}</div>
+              ${seller.reraNumber ? `<div style="font-size:0.82rem;color:var(--brand-light);margin-top:4px">RERA: ${esc(seller.reraNumber)}</div>` : ''}
+            </div>
+            ${seller.phone ? `<a class="btn-primary btn-sm" href="tel:${seller.phone}">📞 ${esc(seller.phone)}</a>` : ''}
+          </div>
+        </div>
+        <h4 style="margin-bottom:12px;color:var(--brand)">More Ads from ${esc(seller.name)} (${listings.length})</h4>
+        <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(240px,1fr))">${listings.map(renderPropertyCard).join('')}</div>
+      `);
+    }
+
+    function openChatCompose(propertyId, receiverId, propertyTitle, sellerName, isOffer) {
+      if (!currentUser) {
+        showToast('Please sign in to chat or make an offer');
+        return openAuthModal();
+      }
+      openModal(isOffer ? `Make an Offer — ${sellerName}` : `Chat with ${sellerName}`, `
+        <p style="color:var(--muted);margin-bottom:12px">Property: <strong>${propertyTitle}</strong></p>
+        <form onsubmit="sendChatMessage(event,'${propertyId}','${receiverId}')" style="display:flex;flex-direction:column;gap:12px">
+          ${isOffer ? `<div class="field"><label>Your Offer Amount (₹) *</label><input id="cOffer" type="number" required placeholder="Enter your offer in INR" /></div>` : ''}
+          <div class="field"><label>Message *</label><textarea id="cMsg" rows="3" required>${isOffer ? 'Hi, I would like to make an offer for this property. Please let me know if this works.' : 'Hi, is this property still available? Can we schedule a visit?'}</textarea></div>
+          <button type="submit" class="btn-accent">${isOffer ? 'Send Offer' : 'Send Message'}</button>
+        </form>
+      `);
+    }
+
+    async function sendChatMessage(e, propertyId, receiverId) {
+      e.preventDefault();
+      const offerEl = document.getElementById('cOffer');
+      const res = await apiFetch('/chats/send', {
+        method: 'POST',
+        body: JSON.stringify({
+          propertyId,
+          receiverId,
+          message: document.getElementById('cMsg').value.trim(),
+          offerAmount: offerEl ? Number(offerEl.value) : null,
+        }),
+      });
+      if (res.success) {
+        showToast('Message sent!');
+        openChatsModal();
+      } else {
+        showToast(res.message || 'Failed to send');
+      }
+    }
+
+    async function openChatsModal() {
+      if (!currentUser) { showToast('Sign in to view your chats'); return openAuthModal(); }
+      const res = await apiFetch('/chats');
+      const threads = res.data || [];
+      openModal(`My Chats & Offers (${threads.length})`, threads.length ? threads.map((t) => `
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;margin-bottom:8px">
+            <strong>${esc(t.otherUserName)}</strong>
+            <span style="font-size:0.8rem;color:var(--muted)">${timeAgo(t.updatedAt)}</span>
+          </div>
+          <div style="font-size:0.84rem;color:var(--brand-light);margin-bottom:10px">🏠 ${esc(t.propertyTitle)}</div>
+          <div>${t.messages.map((m) => `
+            <div class="chat-bubble ${m.senderId === currentUser._id ? 'me' : 'other'}">
+              ${m.offerAmount ? `<div style="font-weight:800;margin-bottom:3px">💰 Offer: ${formatINR(m.offerAmount)}</div>` : ''}
+              ${esc(m.message)}
+            </div>`).join('')}
+          </div>
+          <form onsubmit="replyInThread(event,'${t.propertyId}','${t.otherUserId}')" style="display:flex;gap:8px;margin-top:10px">
+            <input required placeholder="Write a reply..." style="flex:1;padding:8px 10px;border:1px solid var(--border);border-radius:8px" />
+            <button type="submit" class="btn-primary btn-sm">Send</button>
+          </form>
+        </div>
+      `).join('') : '<p style="color:var(--muted)">No conversations yet. Open any property and click "Chat with Seller" or "Make an Offer".</p>');
+    }
+
+    async function replyInThread(e, propertyId, receiverId) {
+      e.preventDefault();
+      const input = e.target.querySelector('input');
+      const res = await apiFetch('/chats/send', {
+        method: 'POST',
+        body: JSON.stringify({ propertyId, receiverId, message: input.value.trim() }),
+      });
+      if (res.success) openChatsModal();
+    }
+
+    function openReportModal(propertyId, title) {
+      openModal('🚩 Report this Ad', `
+        <p style="color:var(--muted);margin-bottom:12px">Reporting: <strong>${title}</strong></p>
+        <form onsubmit="submitReport(event,'${propertyId}')" style="display:flex;flex-direction:column;gap:12px">
+          <div class="field">
+            <label>Reason *</label>
+            <select id="rReason" required>
+              <option value="Fake or fraudulent listing">Fake or fraudulent listing</option>
+              <option value="Property already sold / rented">Property already sold / rented</option>
+              <option value="Wrong price or misleading details">Wrong price or misleading details</option>
+              <option value="Duplicate ad / spam">Duplicate ad / spam</option>
+              <option value="Broker posing as owner">Broker posing as owner</option>
+            </select>
+          </div>
+          <div class="field"><label>Additional Details</label><textarea id="rDetails" rows="3" placeholder="Tell our moderation team what is wrong..."></textarea></div>
+          <button type="submit" class="btn-danger">Submit Report to Admin</button>
+        </form>
+      `);
+    }
+
+    async function submitReport(e, propertyId) {
+      e.preventDefault();
+      const res = await apiFetch('/reports', {
+        method: 'POST',
+        body: JSON.stringify({
+          propertyId,
+          reason: document.getElementById('rReason').value,
+          details: document.getElementById('rDetails').value.trim(),
+        }),
+      });
+      if (res.success) { showToast('Ad reported to Admin for review'); closeModal(); }
+    }
+
+    async function openSavedModal() {
+      if (!currentUser) { showToast('Sign in to view Saved Ads & Recently Viewed'); return openAuthModal(); }
+      const [favs, recent] = await Promise.all([apiFetch('/favorites'), apiFetch('/auth/recently-viewed')]);
+      openModal('♥ Saved Ads & Recently Viewed', `
+        <h4 style="color:var(--brand);margin-bottom:10px">Saved Ads (${(favs.data || []).length})</h4>
+        ${(favs.data || []).length ? `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(240px,1fr));margin-bottom:20px">${favs.data.map(renderPropertyCard).join('')}</div>` : '<p style="color:var(--muted);margin-bottom:20px">No saved ads yet. Tap ♡ on any property card.</p>'}
+        <h4 style="color:var(--brand);margin-bottom:10px">Recently Viewed (${(recent.data || []).length})</h4>
+        ${(recent.data || []).length ? `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(240px,1fr))">${recent.data.map(renderPropertyCard).join('')}</div>` : '<p style="color:var(--muted)">No recently viewed properties yet.</p>'}
+      `);
+    }
+
+    async function openMyAdsModal() {
+      if (!currentUser) { showToast('Sign in to manage your posted ads'); return openAuthModal(); }
+      const res = await apiFetch('/properties/my-listings');
+      const list = res.data || [];
+      openModal(`📋 My Posted Ads (${list.length})`, `
+        <div style="margin-bottom:14px"><button class="btn-accent btn-sm" onclick="openSellModal()">+ Post New Property Ad</button></div>
+        ${list.length ? list.map((p) => `
+          <div class="panel" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+            <div>
+              <strong>${esc(p.title)}</strong>
+              <div style="font-size:0.84rem;color:var(--muted)">${formatINR(p.price)} • ${esc(p.area)} • <span class="badge badge-${p.approvalStatus}">${p.approvalStatus}</span></div>
+              ${p.rejectionReason ? `<div style="font-size:0.82rem;color:var(--danger);margin-top:4px">Reason: ${esc(p.rejectionReason)}</div>` : ''}
+            </div>
+            <button class="btn-danger btn-sm" onclick="deleteMyAd('${p._id}')">Delete</button>
+          </div>
+        `).join('') : '<p style="color:var(--muted)">You have not posted any property ads yet.</p>'}
+      `);
+    }
+
+    async function deleteMyAd(id) {
+      if (!confirm('Remove this listing?')) return;
+      await apiFetch('/properties/' + id, { method: 'DELETE' });
+      showToast('Ad deleted');
+      openMyAdsModal();
+    }
+
+    function openSellModal() {
+      if (!currentUser) { showToast('Sign in to post your property ad'); return openAuthModal(); }
+      openModal('+ Post Your Property Ad (Free)', `
+        <form onsubmit="submitSellAd(event)" style="display:flex;flex-direction:column;gap:12px">
+          <div class="form-grid">
+            <div class="field"><label>Ad Title *</label><input id="sTitle" required placeholder="e.g. 3 BHK Spacious Flat in Vesu" /></div>
+            <div class="field"><label>Price (₹) *</label><input id="sPrice" type="number" required placeholder="e.g. 8500000" /></div>
+            <div class="field"><label>Listing Type</label><select id="sType"><option value="buy">For Sale (Buy)</option><option value="rent">For Rent</option></select></div>
+            <div class="field"><label>Category</label><select id="sCat">${categoriesCache.map((c) => `<option value="${c._id}">${esc(c.name)}</option>`).join('')}</select></div>
+            <div class="field"><label>Surat Area *</label><select id="sArea">${locationsCache.map((l) => `<option value="${esc(l.area)}">${esc(l.area)}</option>`).join('')}</select></div>
+            <div class="field"><label>Locality / Landmark</label><input id="sLoc" placeholder="e.g. VIP Road" /></div>
+            <div class="field"><label>Size (sq.ft)</label><input id="sSize" type="number" value="1500" /></div>
+            <div class="field"><label>BHK</label><input id="sBhk" type="number" value="3" /></div>
+            <div class="field"><label>Bathrooms</label><input id="sBath" type="number" value="2" /></div>
+            <div class="field"><label>Furnishing</label><select id="sFurn"><option value="semi-furnished">Semi-Furnished</option><option value="furnished">Furnished</option><option value="unfurnished">Unfurnished</option></select></div>
+          </div>
+          <div class="field"><label>Full Address</label><input id="sAddr" placeholder="Building / Society, Street, Surat" /></div>
+          <div class="field"><label>Description</label><textarea id="sDesc" rows="3" placeholder="Highlight amenities, facing, parking, nearby schools/malls..."></textarea></div>
+          <div class="field"><label>Upload Property Photos (up to 10)</label><input id="sImgs" type="file" multiple accept="image/*" /></div>
+          <button type="submit" class="btn-accent">Submit Ad for Admin Verification</button>
+        </form>
+      `);
+    }
+
+    async function submitSellAd(e) {
+      e.preventDefault();
+      const fd = new FormData();
+      fd.append('title', document.getElementById('sTitle').value.trim());
+      fd.append('price', document.getElementById('sPrice').value);
+      fd.append('listingType', document.getElementById('sType').value);
+      fd.append('categoryId', document.getElementById('sCat').value);
+      fd.append('area', document.getElementById('sArea').value);
+      fd.append('locality', document.getElementById('sLoc').value.trim());
+      fd.append('sizeSqFt', document.getElementById('sSize').value);
+      fd.append('bhk', document.getElementById('sBhk').value);
+      fd.append('bathrooms', document.getElementById('sBath').value);
+      fd.append('furnishing', document.getElementById('sFurn').value);
+      fd.append('address', document.getElementById('sAddr').value.trim());
+      fd.append('description', document.getElementById('sDesc').value.trim());
+      for (const f of document.getElementById('sImgs').files) fd.append('images', f);
+
+      const res = await apiFetch('/properties', { method: 'POST', body: fd });
+      if (res.success) {
+        showToast('Property submitted! Pending Admin approval.');
+        openMyAdsModal();
+      } else {
+        showToast(res.message || 'Could not post ad');
+      }
+    }
+
+    async function openNotificationsModal() {
+      if (!currentUser) { showToast('Sign in to view notifications'); return openAuthModal(); }
+      const res = await apiFetch('/notifications');
+      const list = res.data || [];
+      openModal(`🔔 Notifications (${list.length})`, list.length ? list.map((n) => `
+        <div class="panel" style="background:${n.isRead ? '#fff' : '#ecfeff'};cursor:pointer" onclick="markNotifRead('${n._id}')">
+          <div style="display:flex;justify-content:space-between">
+            <strong>${esc(n.title)}</strong>
+            <span style="font-size:0.78rem;color:var(--muted)">${timeAgo(n.createdAt)}</span>
+          </div>
+          <div style="font-size:0.88rem;color:var(--muted);margin-top:4px">${esc(n.message)}</div>
+        </div>
+      `).join('') : '<p style="color:var(--muted)">No notifications yet.</p>');
+    }
+
+    async function markNotifRead(id) {
+      await apiFetch(`/notifications/${id}/read`, { method: 'PATCH' });
+      refreshNotifBadge();
+      openNotificationsModal();
+    }
+
+    function openAuthModal() {
+      openModal('Sign In / Create Account', `
+        <div class="chips" style="margin-bottom:14px">
+          <button class="chip active" onclick="showAuthTab('login', this)">Password Login</button>
+          <button class="chip" onclick="showAuthTab('otp', this)">Mobile OTP</button>
+          <button class="chip" onclick="showAuthTab('register', this)">Create Account</button>
+        </div>
+        <div id="authTabBox"></div>
+      `);
+      showAuthTab('login');
+    }
+
+    function showAuthTab(tab, btn) {
+      if (btn) btn.parentElement.querySelectorAll('.chip').forEach((b) => b.classList.toggle('active', b === btn));
+      const box = document.getElementById('authTabBox');
+      if (tab === 'login') {
+        box.innerHTML = `
+          <form onsubmit="doLogin(event)" style="display:flex;flex-direction:column;gap:12px">
+            <div class="field"><label>Email or Mobile</label><input id="aId" value="buyer@weerenter.in" required /></div>
+            <div class="field"><label>Password</label><input id="aPwd" type="password" value="123456" required /></div>
+            <button type="submit" class="btn-primary">Sign In</button>
+            <div style="font-size:0.82rem;color:var(--muted)">Demo Buyer: buyer@weerenter.in / 123456 • Seller: seller@weerenter.in / 123456</div>
+          </form>`;
+      } else if (tab === 'otp') {
+        box.innerHTML = `
+          <form onsubmit="doOtpVerify(event)" style="display:flex;flex-direction:column;gap:12px">
+            <div style="display:flex;gap:8px">
+              <input id="oPhone" placeholder="10-digit mobile number" value="9825022222" required style="flex:1;padding:9px;border:1px solid var(--border);border-radius:9px" />
+              <button type="button" class="btn-outline" onclick="sendDemoOtp()">Send OTP</button>
+            </div>
+            <div class="field"><label>Enter 6-digit OTP</label><input id="oCode" required placeholder="OTP" /></div>
+            <button type="submit" class="btn-accent">Verify &amp; Login</button>
+          </form>`;
+      } else {
+        box.innerHTML = `
+          <form onsubmit="doRegister(event)" style="display:flex;flex-direction:column;gap:10px">
+            <div class="form-grid">
+              <div class="field"><label>Full Name *</label><input id="rName" required /></div>
+              <div class="field"><label>Role</label><select id="rRole"><option value="buyer">Buyer</option><option value="seller">Seller / Owner</option></select></div>
+              <div class="field"><label>Email *</label><input id="rEmail" type="email" required /></div>
+              <div class="field"><label>Mobile *</label><input id="rPhone" required /></div>
+            </div>
+            <div class="field"><label>Password *</label><input id="rPwd" type="password" required /></div>
+            <button type="submit" class="btn-primary">Create Free Account</button>
+          </form>`;
+      }
+    }
+
+    async function doLogin(e) {
+      e.preventDefault();
+      const res = await apiFetch('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ identifier: document.getElementById('aId').value.trim(), password: document.getElementById('aPwd').value }),
+      });
+      if (!res.success) return showToast(res.message || 'Login failed');
+      authToken = res.token; currentUser = res.user;
+      localStorage.setItem('weerenter_web_token', authToken);
+      updateAuthUI(); refreshNotifBadge(); loadProperties(); closeModal();
+      showToast(`Welcome back, ${currentUser.name}!`);
+    }
+
+    async function sendDemoOtp() {
+      const phone = document.getElementById('oPhone').value.trim();
+      const res = await apiFetch('/auth/otp/send', { method: 'POST', body: JSON.stringify({ phone, purpose: 'login' }) });
+      if (res.success && res.devOtp) {
+        document.getElementById('oCode').value = res.devOtp;
+        showToast(`Demo OTP: ${res.devOtp}`);
+      }
+    }
+
+    async function doOtpVerify(e) {
+      e.preventDefault();
+      const res = await apiFetch('/auth/otp/verify', {
+        method: 'POST',
+        body: JSON.stringify({ phone: document.getElementById('oPhone').value.trim(), otp: document.getElementById('oCode').value.trim() }),
+      });
+      if (!res.success) return showToast(res.message || 'OTP invalid');
+      authToken = res.token; currentUser = res.user;
+      localStorage.setItem('weerenter_web_token', authToken);
+      updateAuthUI(); refreshNotifBadge(); loadProperties(); closeModal();
+      showToast('Signed in with OTP!');
+    }
+
+    async function doRegister(e) {
+      e.preventDefault();
+      const res = await apiFetch('/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: document.getElementById('rName').value.trim(),
+          role: document.getElementById('rRole').value,
+          email: document.getElementById('rEmail').value.trim(),
+          phone: document.getElementById('rPhone').value.trim(),
+          password: document.getElementById('rPwd').value,
+        }),
+      });
+      if (!res.success) return showToast(res.message || 'Registration failed');
+      authToken = res.token; currentUser = res.user;
+      localStorage.setItem('weerenter_web_token', authToken);
+      updateAuthUI(); loadProperties(); closeModal();
+      showToast('Account created!');
+    }
+
+    function openProfileMenuModal() {
+      openModal(`Account: ${currentUser.name}`, `
+        <p style="margin-bottom:14px;color:var(--muted)">${esc(currentUser.email)} • ${esc(currentUser.phone)} • <span class="badge badge-buy">${esc(currentUser.role)}</span></p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn-primary" onclick="openMyAdsModal()">📋 My Ads</button>
+          <button class="btn-outline" onclick="openSavedModal()">♥ Saved &amp; Recent</button>
+          <button class="btn-outline" onclick="openChatsModal()">💬 My Chats</button>
+          <button class="btn-danger" onclick="logoutWeb()">Sign Out</button>
+        </div>
+      `);
+    }
+
+    function logoutWeb() {
+      authToken = ''; currentUser = null;
+      localStorage.removeItem('weerenter_web_token');
+      updateAuthUI(); loadProperties(); closeModal();
+      showToast('Signed out');
     }
 
     async function submitEnquiry(e, propertyId, propertyTitle, sellerId) {
       e.preventDefault();
-      const res = await fetch(api('/enquiries'), {
+      const res = await apiFetch('/enquiries', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          propertyId,
-          propertyTitle,
-          sellerId,
+          propertyId, propertyTitle, sellerId,
           buyerName: document.getElementById('eName').value.trim(),
           buyerPhone: document.getElementById('ePhone').value.trim(),
           buyerEmail: document.getElementById('eEmail').value.trim(),
           message: document.getElementById('eMsg').value.trim(),
           enquiryType: 'property',
         }),
-      }).then((r) => r.json());
-      if (res.success) {
-        showToast('Enquiry sent successfully!');
-        closeModal();
-      } else {
-        showToast(res.message || 'Failed to send enquiry');
-      }
+      });
+      if (res.success) { showToast('Enquiry sent successfully!'); closeModal(); }
+      else showToast(res.message || 'Failed to send enquiry');
     }
-
-    function closeModal() {
-      document.getElementById('detailModal').classList.remove('open');
-    }
-    document.getElementById('detailModal').addEventListener('click', (e) => {
-      if (e.target.id === 'detailModal') closeModal();
-    });
 
     init();
   </script>
